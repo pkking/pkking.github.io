@@ -1,0 +1,31 @@
+{
+  "evidenceSummary": "SHA-256 verified: dd59e892d2c7e13731080ea958e516d4611ed5fda29de2214273803898807b02 == frozen value. Read AGENTS.md, .agents/ARCHITECTURE.md, article-spec.yml (752 lines), and full manuscript (source/_posts/hf-xet-oci-image-digest.md). Structural gate is otherwise fully green; single blocking defect is a dead §6 internal link permalink. Sources of truth checked: source/_posts/*.md front matter dates, _config.yml permalink (:year/:month/:day/:title/), article-spec.yml internal_links, manuscript line-by-line.",
+  "findings": [
+    "SHA verified: dd59e892d2c7e13731080ea958e516d4611ed5fda29de2214273803898807b02 matches frozen manuscript.",
+    "Opening (lines 37-49, 231-char 结论 paragraph): core judgment (digest = manifest bytes SHA-256, chunk not involved, chunk changes only affect upload/storage, preserve only when digest is an identity reference and cannot be re-signed) delivered immediately; no 近年来/本文将探讨 opening; SCQA conflict present at line 49; opening precision statement present at line 39.",
+    "总分总 shape confirmed: §1 Why (line 51, panorama 图 1 at line 57 before any code block; first rust code block only at line 114 in §2), §2-3 What (lines 94, 181), §4-5 How (lines 237, 281), §6 closing total with 行动速查表 (line 468) and 下一步清单 (lines 476-482) at lines 466-493; FAQ (line 495) and 参考资料 (line 518) are contract-sanctioned appendices.",
+    "Each H2 is a reader question/informative heading and answers within first two lines: §1 line 53 结论; §2 line 96 三个字段; §3 line 183 不一定; §4 line 239 四条判据; §5 line 283 两个可实测+一个模拟; §6 line 468 回到开头判断; FAQ line 497 Q&A.",
+    "At least 2 misconceptions: 4-row misconception table 表 3-B (lines 213-219) plus §1 line 53 explicitly framing the title phrase as common intuition. Hard cases/data >=3: 表 3 (lines 191-201, pytorch.org 2026-12-18 + PR #18), E2/E3 local measurements (lines 91, 171), E5 read-only 40/40 and 37/37 probes (lines 96, 177), official hypothetical 2 GB/100 MB example (line 189).",
+    "Boundaries/trade-offs explicit: §3 hard limits (line 233), §4 preserve costs + 4 preconditions (lines 267-277), §5 unverified list (lines 461-464). Reader actions locatable: §6 表 5 (lines 470-474) and numbered 下一步清单 (lines 476-482).",
+    "Panorama-before-code satisfied: mermaid 图 1 at line 57 (with 图 1 caption line 70 marking 示意) precedes first code block at line 114; §2 传导链 图 2 at line 100 precedes §2 code.",
+    "§4 're-sign' third exit present in both the decision tree (lines 245, 253-254: R1{\"能重签？\"} -->|能| RE[\"不必加：重签\"], -->|不能| YES[\"加 preserve\"]) and text (line 239 and 三个不该保的场景 item 2 at line 265, including 重签无效 for K8s digest-pinned / external audit binding).",
+    "Title 52 chars (<=60) and description 156 chars (120-160): both in range (front matter lines 3, 12).",
+    "Internal links placement matches contract: §1 line 92 /2017/05/11/analysis-1/ (source analysis-1.md date 2017-05-11 ✓), §3 line 235 /2023/08/29/stable-diffusion-webui/ (source date 2023-08-29 ✓), §4 line 279 /2026/07/05/homelab-gitops-journey/ (source date 2026-07-05 ✓), §5 line 464 /2026/02/08/dotfiles/ (source date 2026-02-08 ✓). §6 has exactly one internal link at line 489, but its permalink is wrong (see mustFix).",
+    "BLOCKING: §6 internal link at line 489 uses /2026/06/27/gh-aw-overview/, but verified permalink is /2026/06/28/gh-aw-overview/: source/_posts/gh-aw-overview.md front matter date is 2026-06-28 10:00:00 +0800, _config.yml line 18 permalink is :year/:month/:day/:title/, timezone Asia/Shanghai (line 12). After hexo clean && hexo generate the URL /2026/06/27/gh-aw-overview/ will 404. Note: article-spec.yml internal_links (title GitHub Agentic Workflows ... permalink /2026/06/27/gh-aw-overview/) and gate 2 check list carry the same stale 06/27 value, which is why the manuscript inherited it; public/2026/06/27/gh-aw-overview/ is stale generated output (public/ is not to be trusted per AGENTS.md) and does not reflect the current source date.",
+    "Minor non-blocking observation: cover image (line 29) and inline <style> block (lines 31-35) precede the 结论 paragraph (line 37); core judgment is still within the first prose paragraph and the opening 1/3, so this does not violate the opening check."
+  ],
+  "gate": "structure",
+  "internalLinkRecords": [
+    "§1 line 92 -> /2017/05/11/analysis-1/ : VALID (source/_posts/analysis-1.md date 2017-05-11)",
+    "§3 line 235 -> /2023/08/29/stable-diffusion-webui/ : VALID (source date 2023-08-29)",
+    "§4 line 279 -> /2026/07/05/homelab-gitops-journey/ : VALID (source date 2026-07-05)",
+    "§5 line 464 -> /2026/02/08/dotfiles/ : VALID (source date 2026-02-08)",
+    "§6 line 489 -> /2026/06/27/gh-aw-overview/ : INVALID; verified permalink is /2026/06/28/gh-aw-overview/ (source/_posts/gh-aw-overview.md date 2026-06-28, _config.yml permalink :year/:month/:day/:title/, timezone Asia/Shanghai)"
+  ],
+  "mustFix": [
+    "Manuscript line 489: replace the §6 internal link /2026/06/27/gh-aw-overview/ with the verified permalink /2026/06/28/gh-aw-overview/ (source/_posts/gh-aw-overview.md front matter date is 2026-06-28; _config.yml permalink :year/:month/:day/:title/). Verify with hexo clean && hexo generate that public/2026/06/28/gh-aw-overview/index.html is produced and the 06/27 directory is gone.",
+    "Contract sync (not in manuscript but required so the fix does not regress): update article-spec.yml internal_links entry for gh-aw-overview (currently permalink /2026/06/27/gh-aw-overview/) and the gate 2 check line listing §6 /2026/06/27/gh-aw-overview/ to /2026/06/28/gh-aw-overview/."
+  ],
+  "reviewedSha256": "dd59e892d2c7e13731080ea958e516d4611ed5fda29de2214273803898807b02",
+  "verdict": "FAIL"
+}
