@@ -1,7 +1,8 @@
 # Drafter Report — hf-xet-oci-image-digest
 
 > 角色：blog-drafter（单一主笔，正文与后续修订均由本角色负责）
-> 修订：2026-12-21 revision 4（revision 3 仅 structure 门因契约 permalink 过期而 FAIL 后的同步修订；正文内容与 frozen revision 3 完全一致，SHA-256 不变）
+> 修订：2026-12-21 revision 5（用户预览反馈：引用序号改为右上角上标，并按首次出现顺序 1–16 重排；正文语义与证据不变，冻结 SHA 由 `dd59e892…` 变为 `2a9b6ea2…`）
+> 上一版：revision 4（revision 3 仅 structure 门因契约 permalink 过期而 FAIL 后的同步修订；正文内容与 frozen revision 3 完全一致，SHA-256 不变）
 > 输入契约：`article-spec.yml`、`measurement_plan.md`、`research_report.md`、`advocate_critique.md`（DA APPROVED）
 
 ## 产出文件

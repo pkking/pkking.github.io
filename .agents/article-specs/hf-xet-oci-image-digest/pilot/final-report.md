@@ -4,7 +4,7 @@
 
 - PR：https://github.com/pkking/pkking.github.io/pull/56
 - 分支：`pkking/hexo-zh-pilot-xet` → 目标 `hexo`（未直接推部署分支；未合并；未绕过分支保护）
-- 最终正文：`source/_posts/hf-xet-oci-image-digest.md`，冻结 SHA-256 `dd59e892d2c7e13731080ea958e516d4611ed5fda29de2214273803898807b02`
+- 最终正文：`source/_posts/hf-xet-oci-image-digest.md`，冻结 SHA-256 `dd59e892d2c7e13731080ea958e516d4611ed5fda29de2214273803898807b02`（审稿时版本）；用户预览反馈后的 citation 上标与顺序修复版本 SHA-256 `2a9b6ea2bfc6e981073fe7c037b87c56c57fa54666f1d62f4412827728dec04e`（正文语义/证据/链接/数字未变）。
 - 封面：`source/_posts/hf-xet-oci-image-digest/cover.webp`（1200×630 WebP，52020 B）
 - 构建：`TZ=UTC npx hexo clean && TZ=UTC npx hexo generate` 退出码 0，146 文件；`public/2026/12/21/hf-xet-oci-image-digest/index.html` 存在；5 条内链构建产物存在且线上 200；PR `mergeable=MERGEABLE`，`mergeStateStatus=CLEAN`。
 - 审稿与安全：未修改任何项目 skill；未建定期任务；未外部分发；未使用未授权账户/公开推送；未拉大镜像；无编造 benchmark。

@@ -275,6 +275,9 @@ sources:
     access: "200，2026-12-21"
 
 citation_policy:
+  render_rules: >
+    正文引用序号必须渲染为右上角上标（<sup><a href="#ref-N">[N]</a></sup>），并按首次出现顺序从 1 起连续编号；
+    文末 ## 参考资料 按同一顺序重新编号并保留 - [N] 名称: URL 与 [N]: URL 定义（条目前加 <a id="ref-N"></a> 锚点）。
   min_external_links: 8
   prefer_sources:
     - "official_doc"
