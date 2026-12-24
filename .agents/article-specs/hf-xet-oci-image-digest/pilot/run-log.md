@@ -61,3 +61,11 @@
 - 验证：`TZ=UTC npx hexo clean && TZ=UTC npx hexo generate` 退出码 0；渲染页首个引用为 `<sup><a href="#ref-1">[1]</a></sup>`，正文首次出现顺序为 1..16，`<sup>` 共 97 个、无嵌套锚点/空锚点；预览服务 4100 已返回更新页面。
 - 新正文 SHA-256：`2a9b6ea2bfc6e981073fe7c037b87c56c57fa54666f1d62f4412827728dec04e`；旧版存 `pilot/revisions/rev5-before-citation-format.md`，新版存 `pilot/revisions/rev5.md`。
 - 备注：这是法官放行后用户直接反馈的格式修复，未重跑五门；正文语义、证据、链接与数字未变。
+
+
+## 后续用户预览反馈修复（revision 6：可读性重写）
+
+- 触发：用户反馈“文章还是比较难阅读，你参考下原博文的行文风格，好理解的多”。
+- 改动：参考站内既有文章（homelab-gitops-journey、gh-aw-overview）的叙事风格重写正文；减少碎片化短句、括号标签和宽表格，保留核心判断、6 个 H2、16 条来源、5 条内链、固定提交代码证据、实测/模拟/代码推断边界；引用按新首次出现顺序重排 1-16 并保持右上角上标。
+- 旧版存 `pilot/revisions/rev5.md`，重写版存 `pilot/revisions/rev6.md`；重写前占位稿存 `pilot/revisions/rev6-pre-expand.md`。
+- 验证：`TZ=UTC npx hexo clean && TZ=UTC npx hexo generate` 退出码 0；75 个 `<sup>` 引用，首次出现顺序 1..16，无嵌套锚点；未修改任何 skill。

@@ -47,3 +47,8 @@ Phase 1 通过后已发送 `orca-ide orchestration ask`（msg `msg_61571cfb5208`
 - 各轮审稿与法官：`pilot/reviews/round-1..4/`
 - 完整 workflow 结果：`pilot/reviews/phase2-workflow-result.json`
 - 结构复核与最终确认：`pilot/reviews/round-4/verification-result.json`
+
+
+## 后续用户可读性重写（revision 6）
+
+用户预览后认为原稿仍难读，要求参考站内原博文行文风格重写。已重写为更连贯的叙事段落，保留同一判断、6 个 H2、16 条来源、5 条内链与全部实测/代码证据；引用按新首次出现顺序重排 1–16 并保持右上角上标；视觉精简为封面 + 2 张 mermaid + 2 张表格。新正文 SHA-256 见 `pilot/run-log.md` 与提交记录；构建与预览已验证。

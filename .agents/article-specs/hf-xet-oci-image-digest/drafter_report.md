@@ -1,7 +1,8 @@
 # Drafter Report — hf-xet-oci-image-digest
 
 > 角色：blog-drafter（单一主笔，正文与后续修订均由本角色负责）
-> 修订：2026-12-21 revision 5（用户预览反馈：引用序号改为右上角上标，并按首次出现顺序 1–16 重排；正文语义与证据不变，冻结 SHA 由 `dd59e892…` 变为 `2a9b6ea2…`）
+> 修订：2026-12-21 revision 6（用户反馈“文章还是难阅读，参考原博文行文风格”：重写为叙事型长段落风格，减少标签碎片/表格/代码密度，保留 6 个 H2、16 条来源、5 条内链与全部实测数字；引用按新首次出现顺序重新编号为上标）
+> 上一版：revision 5（引用序号改为右上角上标并按首次出现顺序重排）
 > 上一版：revision 4（revision 3 仅 structure 门因契约 permalink 过期而 FAIL 后的同步修订；正文内容与 frozen revision 3 完全一致，SHA-256 不变）
 > 输入契约：`article-spec.yml`、`measurement_plan.md`、`research_report.md`、`advocate_critique.md`（DA APPROVED）
 
@@ -93,3 +94,10 @@
 
 - 本报告只陈述起草与自检事实；**文字语气、AI 常用句式、说教口吻与可读性的最终判定属于独立审稿门 gate 5（readability / editor-copy）**，主笔不在本阶段自我认证通过。
 - 技术证据、结构、视觉、引用四项亦交由独立只读审稿门按 `article-spec.yml` 的 `review_passes.gates` 1–4 复核；任何一门驳回后由本主笔（同一角色）继续修订正文。
+
+
+## 后续用户反馈重写（revision 6）
+
+- 触发：用户预览后反馈“文章还是比较难阅读，你参考下原博文的行文风格，好理解的多”。
+- 改动：参考站内既有文章（如 homelab-gitops-journey、gh-aw-overview）的叙事段落写法，把原来大量 1-3 句碎片、标签堆叠和宽表格改成连贯解释；保留同一核心判断、6 个 H2、16 条一手来源、5 条内链、固定提交代码证据与 E2/E3/E4/E5/E6 数据；正文引用重新按首次出现顺序 1-16 编号并保持右上角上标；视觉精简为封面 + 2 张 mermaid（全景图、判别树）+ 2 张表格（digest 概念、三条路径）。
+- 验证：`TZ=UTC npx hexo clean && TZ=UTC npx hexo generate` 退出码 0；75 个 `<sup>` 引用、首次出现顺序 1..16、无嵌套锚点；新 SHA-256 见 `pilot/run-log.md`。
