@@ -1,0 +1,754 @@
+schema_version: 1
+slug: "hf-xet-oci-image-digest"
+title: "只改了一小块 chunk，digest 为什么还是全变？——Xet 后端 OCI 镜像的 digest 机制与「保不保 digest」判据"
+created_at: "2026-12-21"
+updated_at: "2026-12-21"
+
+original_prompt: >
+  以 Hugging Face 的 Xet 后端 OCI 镜像仓库 cr.hf.co 与 hf containers 客户端为对象，写一篇中文技术博客，
+  回答两个问题：为什么「只有少量 chunk 变化」仍会改变镜像 digest，以及什么时候应该 preserve digest。
+  要求：总分总结构（开头给判断，中段 Why → What → How，结尾给选择指南与下一步）；对 ADHD 读者友好
+  （短段落、结论先行、信息型小标题、术语随用随解释、平实语言）；不得编造第一人称经历；至少 6 个一手来源；
+  所有动机标注为公开声明或显式推断；不得写成 PyTorch/vLLM 联合发布；每个 H2 对应读者问题且有证据映射；
+  代码深水区前必须有全景图，每个代码块后必须有大白话解释；至少 4 条真实内链；封面图 + 至少 3 张内容图，
+  图注区分「示意」与「实测」；为 5 个独立只读审稿门（技术证据 / 结构 / 视觉 / 引用 / 可读性）提供契约；
+  配套 measurement_plan.md 给出可复现的最小实验，禁止编造 benchmark。
+
+audience: >
+  已经在用 docker push / OCI registry 或正准备把镜像迁到 cr.hf.co 的工程师；被 digest 对不上、
+  cosign 验签失败、K8s 引用 digest 失效这类问题卡过，或者正在评估 hf containers 的收益与代价。
+  读者知道 Docker 和镜像 tag，但不清楚 digest / diff_id / manifest 的关系，也没读过 hf-containers 源码。
+
+reader_problem: >
+  同一份代码只改了一点点依赖（或者只有一个文件追加了几字节），上传确实只传了很小一部分，
+  但镜像 digest 却整个换掉了：签名对不上、按 digest 固定的部署拉不到、跨 registry 复制的 digest 和源不一致。
+  读者真正想知道的是：digest 到底对什么敏感？这是 hf containers 的 bug 还是设计？我要不要加 --preserve-digests，
+  加了又失去什么？
+
+core_claim: >
+  关于 Xet 后端的 OCI 镜像仓库，我的判断是：digest 按 manifest 的字节序列算 SHA-256，不被 chunk 数量或
+  复用比例决定——chunk 是传输与存储的单位，内容改动只有先改变整层字节、再改变 manifest 字节，才会间接换掉 digest，
+  而且不会按「改了多少」缩放；hf containers 为了 Xet 分块去重，默认把层改写为未压缩 tar，并把 manifest 里的
+  layer digest 换成 config 的 diff_id、size 换成未压缩字节数、mediaType 统一成 OCI，所以只改一小块也会得到
+  一个全新 digest；只有当 digest 被外部系统当作身份引用（签名/attestation、K8s 按 digest 固定、跨 registry
+  沿用源 digest、审计对账）且引用物无法对现有镜像重签时，才值得用 --preserve-digests 换回原 digest，代价是放弃
+  压缩层的 chunk 级去重、改动层整层上传、pull 端要解压——其余场景不该加，因为加了等于把 Xet 的优势扔掉。
+
+positioning: >
+  官方文档对这个机制的结论只有一句话（get different digests）和一个开关（--preserve-digests）；
+  pytorch.org 的合作博客只讲上传/存储/下载的性能数字；hf-containers 仓库里没有任何面向用户的机制说明。
+  本文与它们都不同：把「digest 是字节的 SHA-256」这一 OCI 定义、客户端代码里的改写点（固定提交 + 行号）、
+  cr.hf.co 的匿名只读证据、以及 4 组可在 /tmp 复跑的最小实验连成一条因果链，终点是一张「要不要保 digest」的判据表；
+  不复述发布新闻，不写产品评测。
+
+core_judgment_checks:
+  stance: >
+    一句话立场：关于 Xet 后端的 OCI 镜像仓库，我认为 digest 是否变化只取决于 manifest 的字节表示有没有被改写
+    （hf containers 默认把层改成未压缩 tar 并把 layer descriptor 的 digest 换成 diff_id），不被 chunk 数量或
+    复用比例决定；精确化表述（开头与第 1 节各写一次）：chunk 是传输/存储层单位，不参与 digest 计算；
+    chunk 变化只有通过「内容变 → 层字节变 → 层 digest 变 → manifest 字节变 → manifest digest 变」这条间接链条
+    才会换掉 digest，而且不按改了多少比例缩放。因为 digest 是字节序列的 SHA-256，所以只有把 digest 当身份引用
+    且引用物无法重签时才用 --preserve-digests 换回它，代价是放弃压缩层的分块去重。
+  misconceptions:
+    - "「chunk 改得少，digest 就应该不变或只变一点」——实际：chunk 数量与 digest 之间没有代码路径关联，digest 只对 manifest / blob 字节敏感（S4、S6、S10，代码推断 + E2/E3/E4 实测）"
+    - "「hf containers 全面更快，pull 也只下变化的 chunk」——实际：chunk cache 默认关闭（S9 xet.rs:82-92），默认 pull 整层下载（S14 PR #34 官方更正）；pytorch.org 实测不带 cache 时 vLLM 下载 13.4 GB，反超经典 registry 的 10.0 GB（S13）；冷 pull 带 cache 比不带更慢（S15 PR #18：133.8/135.0 s vs 91.2/90.0 s）"
+    - "「加了 --preserve-digests 就一劳永逸」——实际：GC 会删掉没有任何 tag 指向的镜像及其层，要按 digest 拉取必须保留 tag（S1 L211）；多 arch 下需本地先集齐所有平台 manifest，否则报错（S5 push.rs:396-399）"
+    - "「cr.hf.co 是 PyTorch/vLLM 联合发布的 registry」——实际：官方公共上线是 HF changelog 2026-12-04（S2）；pytorch.org 2026-12-18 只是三方署名的合作声明，且当时镜像从 Docker Hub / GHCR 复制，CI 直推仍在 adding steps（S13）"
+  hard_cases:
+    - "官方文档示例（S1 L224-227，假设性举例，原文 say you rebuild a 2 GB layer）：2 GB 层改 100 MB，上传约 100 MB，但该层按 2 GB 计入组织存储——必须写成「文档示例」，不得与 pytorch.org 的实测表并列为同一类硬数据"
+    - "pytorch.org 2026-12-18 四张表：push 侧 PyTorch 5.3 GB vs 14.2 GB（−62%）、vLLM 6.2 GB vs 9.8 GB（−36%）；六个 nightly 存储 33.2 vs 85.0 GB、37.9 vs 58.9 GB；下载 PyTorch 10.2 / vLLM 10.0 GB（经典）vs hf containers 10.0 / 13.4 GB vs 开 chunk cache 7.8 / 7.2 GB；本地盘 PyTorch 114/139/193 GB、vLLM 211/305/405 GB（S13，一手 benchmark，仅默认路径）"
+    - "PR #34（2026-12-01 合入）官方自我更正：pull 只下变化部分仅在设置 chunk cache 时成立，默认关闭（S14）；注意 PR #34 原文用的是旧名 HF_IMAGE_CHUNK_CACHE_BYTES，固定提交 xet.rs:82 与 README L41/L114 的名字是 HF_CONTAINER_CHUNK_CACHE_BYTES（默认 0），正文必须用后者"
+    - "本机实测（2026-12-21 复跑，Docker 29.10.2 / buildx 0.39.1）：buildx OCI 导出默认 gzip，v0 层 blob 493 B，layer blob digest sha256:0c5d8972…（gzip blob 的 sha256，随环境可不同）！= diff_id sha256:1b949938…；index/manifest digest 为 sha256:f37e980a…、config digest 为 sha256:1ff4760f…；gunzip 后 310784 B（> big.bin 307200 B）的 sha256 == diff_id；按 to_tar 规则改写同一 manifest 后 manifest digest 由 sha256:f37e980a… 变为 sha256:80387010…，diff_ids 不变（E2/E3）"
+    - "匿名只读核对：cr.hf.co 上 vllm/vllm v0.34.0-x86_64-zstd 的 amd64 manifest 40 个 layer 全为未压缩 tar，40/40 层 digest == diff_id；v0.29.0 为 37/37（实验 D + P6/P7）"
+  boundaries_and_tradeoffs: >
+    什么时候绝对不该用 --preserve-digests：消费者只按 tag 拉取、没有系统引用 digest、更在意上传量与存储去重时，加了等于把 Xet 的优势扔掉，
+    且压缩层不再按 chunk 去重、改动层整层上传、pull 端还要解压（S1 L80、S7 cli.py:245-249、S8 L51-54）。
+    第三条出口（避免二选一假象）：若 digest 被引用但引用物可对现有镜像重做，优先重新签名 / 重新挂 referrers / 生成新 attestation，不必 --preserve-digests；
+    但 K8s 按 digest 固定部署、外部审计对账绑旧 digest 时，重签无效，只能保 digest。
+    什么时候必须用：签名/attestation/referrers、K8s 按 digest 固定部署、跨 registry 复制并要求沿用源 digest、审计对账绑定 digest，且不可重签。
+    代价的准确口径：preserve 路径下改动层整层上传、pull 端要解压，上传字节量回归 docker push 量级（S1 L80，一手公开声明，无实测数字，不得与 pytorch.org 数字混读）。
+    边界：GC 会删掉没有任何 tag 指向的镜像及其层——这跟开关无关，任何 push 路径都一样，所以要按 digest 拉取就必须保留 tag（S1 L211）；
+    多 arch 需本地集齐所有平台 manifest（S5 push.rs:396-399）；源本身已是未压缩 OCI tar 时转换是 no-op，digest 天然一致（S5 push.rs:423-430，代码推断）；
+    hf containers 依赖 Docker containerd image store，仓库需先创建，层 ≤100 GB、manifest ≤4 MiB，pull 计入 Hub rate limit（S1 L54/L215-218）。
+  reader_value:
+    - "一张「要不要 --preserve-digests」的四条判据表与决策树"
+    - "一张三路径对照表（docker push / hf containers push 默认 / --preserve-digests）"
+    - "三个可在 /tmp 复跑、或用匿名只读 curl 完成的验证方法，并明确区分实测 / 模拟 / 代码推断"
+    - "两条容易踩的边界：保留 tag 抗 GC、pull 想省下载必须显式开 chunk cache"
+  narrative_arc: "SCQA：S 迁到 cr.hf.co 后上传只传一小部分 → C 签名验签、按 digest 固定部署、跨 registry 引用全部失效 → Q 为什么 digest 全变了、什么时候必须保它 → A digest 只对 manifest 字节敏感，只有把 digest 当身份引用时才 --preserve-digests 并接受整层上传与解压代价"
+  falsifiability_check: >
+    什么证据会推翻本文判断：(1) 存在一条路径，chunk 变了但 manifest 字节没变，digest 仍改变；
+    (2) 官方发布默认保 digest 的开关或消除改写的存储格式；(3) 实测显示 --preserve-digests 仍保留压缩层的 chunk 级去重；
+    (4) 实测显示源为未压缩 OCI tar 时 hf containers 默认 push 仍改变 digest（与 push.rs:423-430 的无操作路径矛盾）。
+    以上任一出现，必须按 regeneration_policy 重跑五门并修约。
+
+story_arc:
+  s_situation: >
+    你把 AI 镜像迁到 cr.hf.co，用 hf containers push 上传：一个 2 GB 的层只改了 100 MB 依赖，上传只传了
+    约 100 MB 而不是整层 2 GB（文档 L224-227 的官方示例），看起来比 docker push 划算得多。
+  c_conflict: >
+    但流水线里的 cosign 验签开始报 digest 不匹配，K8s 里按 digest 固定的 image 拉不动，跨 registry 复制后的
+    digest 和源对不上。你只改了一小块 chunk，digest 却整个换了；更反直觉的是，官方文档把这个行为写成有意的存储表示选择，
+    并且给了 --preserve-digests 这个需要显式开启才能关掉它的开关。
+  q_question: >
+    为什么「chunk 只变了一点」会让 digest 完全变掉？这个 digest 变化是必然的还是可选的？
+    什么情况下我必须保住原 digest，保住它的代价是什么？
+  a_answer: >
+    digest 按某个字节序列算 SHA-256，chunk 列表不参与它的计算：hf containers 默认把层存成未压缩 tar，
+    并重写 manifest 的 mediaType / digest / size 字段（layer descriptor 的 digest 被换成 config 的 diff_id），
+    manifest 的字节变了 → manifest digest 必变 → 上层 index digest 跟着变；chunk 只影响上传字节数。
+    所以只有把 digest 当身份引用、且引用物无法对现有镜像重签的场景才用 --preserve-digests，代价是放弃压缩层的分块去重、
+    改动层整层上传、pull 端要解压。
+  reader_situation: >
+    团队要在一周内决定：新仓库是默认 hf containers push，还是给所有镜像加 --preserve-digests，
+    或者干脆继续 docker push。最怕的是「为了省 60% 上传量，把签名和部署固定全弄坏了」。
+  reader_misjudgment: >
+    三个常见误判：(1)「chunk 改得少，digest 应该不变或只变一点」；(2)「hf containers 全面更快，
+    pull 也只下变化的 chunk」；(3)「加了 --preserve-digests 就一劳永逸、镜像也不会被回收」。
+    每个误判都会直接导致错误决策：要么白丢去重收益，要么签名/固定部署/按 digest 拉取失效。
+  reader_journey: >
+    先用全景图把「字节改写」和「chunk 去重」拆成两条线（Why）→ 进代码看 to_tar 到底改了哪几个字段，
+    并用 cr.hf.co 匿名只读的 manifest/config 证明线上就是这么存的（What）→ 用一手数据和官方自己的更正
+    说清上传、存储、下载、磁盘各自的边界，拆掉剩下的误区（What）→ 给四条判据决定要不要 --preserve-digests
+    （How 决策）→ 给 3 个小实验让读者自己验证，并诚实标注实测 / 模拟 / 代码推断（How 验证）→
+    回收判断，给出行动清单（总）。
+  action_after_reading: >
+    读者能用四条判据在 5 分钟内决定某个镜像是否加 --preserve-digests；知道加与不加各自的代价；
+    知道无论哪种都必须保留 tag（GC 会删无 tag 指向的镜像），知道多 arch 保 digest 需要本地集齐所有平台 manifest；
+    并能用一段匿名只读命令或本地 buildx + Python 脚本自己验一遍。
+
+tone:
+  avoid:
+    - "教育者口吻，例如「你必须理解」「显然」「我来告诉你」"
+    - "AI 化开场，例如「近年来」「随着技术发展」「本文将深入探讨」"
+    - "AI 违禁句式：「不是……而是」「最真实的」「很多时候」「总而言之」「毫无疑问」"
+    - "空泛总结，例如「未来可期」「值得关注」（没有具体行动指向）"
+    - "把文章写成术语表、PPT 提纲或产品发布通稿"
+    - "编造第一人称经历、虚拟的踩坑故事、虚拟的耗时数字"
+    - "长段无视觉停顿的文字墙、嵌套从句、连续超过 3 行没有信息增量的铺垫"
+  prefer:
+    - "总分总：开头 3-5 段先给判断，中段 Why → What → How，结尾回收判断并给行动清单"
+    - "ADHD 友好：结论先行；每段 1-3 句；H2 是读者问题或信息型标题；术语首次出现时用 1 句平实的话解释"
+    - "同行推演语气：把「为什么」推给读者一起看，而不是站在讲台上定义"
+    - "先回答问题再解释机制；每个 H2 开头两行内给出本节结论"
+    - "证据分级可见：实测、只读探测、代码推断、一手来源四种标签用词保持一致"
+    - "第一人称只能用于 research_report.md / measurement_plan.md 中真实记录过的实验（2026-12-21 第 2 轮复跑的 E2/E3/E4 本地 buildx 实验与匿名只读探测 P1-P18）；其余场合一律用可核查陈述，或显式写「这是从代码推出的推断」"
+
+concepts:
+  - name: "OCI Image Manifest 与 manifest digest"
+    first_mention_policy: "首次出现时加引用角标并给 1 句解释：manifest 是一个 JSON 文档，manifest digest 是这份 JSON 原始字节的 SHA-256，客户端打印和 registry 返回的都是它"
+    explanation: "本文把「digest」默认指 manifest digest（多 arch 时指顶层 index 的 digest）；它也常被写成 repo@sha256:... 用来固定镜像身份"
+    url: "https://raw.githubusercontent.com/opencontainers/image-spec/main/config.md"
+  - name: "layer descriptor digest 与 diff_id (DiffID)"
+    first_mention_policy: "首次出现时加角标并解释：同一个层的两种哈希——descriptor digest 是 registry 里存的那个 blob 的哈希，diff_id 是解压后的 tar 字节的哈希；压缩层两者不同，未压缩层两者相同"
+    explanation: "hf containers 默认让 descriptor digest 等于 diff_id，这正是 digest 变化的直接落点"
+    url: "https://raw.githubusercontent.com/opencontainers/image-spec/main/config.md"
+  - name: "chunk 与内容定义分块 (CDC)"
+    first_mention_policy: "首次出现时加角标并解释：CDC 按内容而不是固定位置切块（约 64 KB 一块），同样的字节在不同文件里会切出相同的块，这是去重的基础；chunk 只参与传输与存储，不参与 digest 计算"
+    explanation: "「chunk 变了多少」只影响上传/存储字节数；digest 由整段字节算，与 chunk 数量无关"
+    url: "https://huggingface.co/docs/hub/xet/deduplication"
+  - name: "Xet"
+    first_mention_policy: "首次出现时加角标并解释：Hugging Face Hub 的存储后端，做 chunk 级去重，cr.hf.co 的镜像层就存在它上面"
+    explanation: "Xet 在层未被压缩的前提下才能按 chunk 去重；它自身在去重之后再做压缩（pytorch.org 博客）"
+    url: "https://huggingface.co/docs/hub/xet/index"
+  - name: "hf containers"
+    first_mention_policy: "首次出现时加角标并解释：hf CLI 的一个扩展，用来 build、push、pull、copy 镜像到 cr.hf.co，是官方文档推荐的客户端"
+    explanation: "默认 push 会改写 manifest 让层以未压缩 tar 存储；--preserve-digests 可以关掉这个改写"
+    url: "https://github.com/huggingface/hf-containers"
+  - name: "--preserve-digests"
+    first_mention_policy: "首次出现时加角标并解释：push 与 copy 共有的开关，让 blob 和 manifest 逐字节照传，digest 与 docker push 一致"
+    explanation: "代价是压缩层不再按 chunk 去重、改动层整层上传、pull 端要解压（文档 L80、cli.py:245-249）"
+    url: "https://huggingface.co/docs/hub/containers"
+  - name: "referrers / attestation / 签名 (cosign)"
+    first_mention_policy: "首次出现时加角标并解释：挂在镜像旁边、按 digest 指向镜像的附属产物（签名、SBOM、构建证明）；源镜像 digest 一变，这些引用就全部指空"
+    explanation: "这是「必须保 digest」最典型的一类理由；cr.hf.co 官方声明支持 referrers 原样可用（文档 L18）"
+    url: "https://huggingface.co/docs/hub/containers"
+  - name: "containerd image store"
+    first_mention_policy: "首次出现时加角标并解释：Docker 的新镜像存储后端（Docker 29 新装默认），hf containers 依赖它；经典 graphdriver 和 Windows 不支持"
+    explanation: "只用 docker pull 的读者不必关心；要用 hf containers 的读者必须先确认自己的 Docker 用的是它"
+    url: "https://github.com/huggingface/hf-containers"
+  - name: "chunk cache (HF_CONTAINER_CHUNK_CACHE_BYTES)"
+    first_mention_policy: "首次出现时加角标并解释：本地块的缓存，默认值为 0（关闭）；只有开启后，pull 重建层才只下变化的块"
+    explanation: "这是官方自己更正过的点（PR #34）：默认 pull 是整层下载；开启会占更多本地盘，且冷 pull 更慢（PR #18）"
+    url: "https://github.com/huggingface/hf-containers/pull/34"
+  - name: "cr.hf.co"
+    first_mention_policy: "首次出现时加角标并解释：Hugging Face 的 OCI registry 数据面域名；huggingface.co 是 Hub 控制面（仓库页、token 端点），不是 registry"
+    explanation: "全文只写 cr.hf.co；不要写 cr.hf.org，也不要把 huggingface.co 当成 registry 地址"
+    url: "https://huggingface.co/docs/hub/containers"
+
+sources:
+  - id: "S1"
+    url: "https://huggingface.co/docs/hub/containers"
+    type: "official_doc"
+    role: "官方 Containers 文档：different digests 与 --preserve-digests（L80/L93）、GC 与按 digest 拉取必须留 tag（L211）、计费按推送时大小（L222）、2 GB 层改 100 MB 的上行示例（L224-227）、工具兼容清单（L18）、限额与必须先用创建的约束（L54/L215-218）"
+    reliability: "primary"
+    access: "200，2026-12-21"
+  - id: "S2"
+    url: "https://huggingface.co/changelog/enable-container-repos"
+    type: "announcement"
+    role: "官方公共上线时间：2026-12-04 启用 Container Repos，服务来自 cr.hf.co；用于纠正「三方联合发布」的说法"
+    reliability: "primary"
+    access: "200，2026-12-21"
+  - id: "S3"
+    url: "https://github.com/huggingface/hf-containers"
+    type: "repo"
+    role: "客户端仓库（Apache-2.0，2026-10-05 创建，最新提交 2026-12-14），固定提交 d84c46eb55d7c9fabc7f35201f6fd7ef07d39441；README 承载 2 GB/100 MB 与 chunk cache 默认关闭的说法"
+    reliability: "primary"
+    access: "200，2026-12-21"
+  - id: "S4"
+    url: "https://raw.githubusercontent.com/huggingface/hf-containers/d84c46eb55d7c9fabc7f35201f6fd7ef07d39441/helper/src/oci.rs"
+    type: "repo"
+    role: "固定提交源码：sha256()/is_digest()（19-27）证明 digest 是裸 SHA-256；Manifest::to_tar()（178-195）是 digest 变化的根因（mediaType→tar、digest→diff_id、size→未压缩大小、mediaType 统一 OCI）"
+    reliability: "primary"
+    access: "200，2026-12-21"
+  - id: "S5"
+    url: "https://raw.githubusercontent.com/huggingface/hf-containers/d84c46eb55d7c9fabc7f35201f6fd7ef07d39441/helper/src/push.rs"
+    type: "repo"
+    role: "固定提交源码：preserve_digests 分叉（329）、no-op 保原字节 unchanged()（423-430）、index 与 attestation 引用改写（478-536，含 503/518-522）、preserve()（538-544）、单镜像转换 image()（546-559）、HEAD /blobs/<diff_id> 整层探针 layer()（639-668）、解压并算 diff_id（671-736）、最终打印顶层 digest（344-364）、多平台缺 manifest 报错（396-399）、固化语义的单测（840-882）"
+    reliability: "primary"
+    access: "200，2026-12-21"
+  - id: "S6"
+    url: "https://raw.githubusercontent.com/huggingface/hf-containers/d84c46eb55d7c9fabc7f35201f6fd7ef07d39441/helper/src/registry.rs"
+    type: "repo"
+    role: "固定提交源码：manifest 读取时的 digest = sha256(bytes) 与回读强校验（315-319）、put_manifest 返回 sha256(bytes)（323-328）、blob HEAD 读取 x-xet-hash（350-362）、Xet token 端点与 /_hf/blobs 注册（385-420）"
+    reliability: "primary"
+    access: "200，2026-12-21"
+  - id: "S7"
+    url: "https://raw.githubusercontent.com/huggingface/hf-containers/d84c46eb55d7c9fabc7f35201f6fd7ef07d39441/src/hf_container/cli.py"
+    type: "repo"
+    role: "CLI 对外承诺：--preserve-digests 帮助文案（245-249）与 copy 的说明（268-272、280-287）：digests match docker push, compressed layers don't dedupe"
+    reliability: "primary"
+    access: "200，2026-12-21"
+  - id: "S8"
+    url: "https://raw.githubusercontent.com/huggingface/hf-containers/d84c46eb55d7c9fabc7f35201f6fd7ef07d39441/README.md"
+    type: "repo"
+    role: "固定提交 README：2 GB 层改 100 MB 上行约 100 MB（L40）、chunk cache 默认关闭（L41/L114）、preserve-digests 的代价（L51-54）"
+    reliability: "primary"
+    access: "200，2026-12-21"
+  - id: "S9"
+    url: "https://raw.githubusercontent.com/huggingface/hf-containers/d84c46eb55d7c9fabc7f35201f6fd7ef07d39441/helper/src/xet.rs"
+    type: "repo"
+    role: "固定提交源码：chunk 相关参数只在传输层（UPLOAD_CONCURRENCY=8、MIN_CHUNKS_PER_RANGE=64，34-37/49-63）、Sha256Policy::Skip（152-172）、chunk cache 默认关（82-92）"
+    reliability: "primary"
+    access: "200，2026-12-21"
+  - id: "S10"
+    url: "https://raw.githubusercontent.com/opencontainers/image-spec/main/config.md"
+    type: "official_doc"
+    role: "OCI image-spec：DiffID 是未压缩 tar 的 digest（L28），并明确提醒不要把它和 manifest 里常引用的 layer digest（压缩或未压缩内容的 digest）混淆（L31）"
+    reliability: "primary"
+    access: "200，2026-12-21"
+  - id: "S11"
+    url: "https://huggingface.co/docs/hub/xet/deduplication"
+    type: "official_doc"
+    role: "Xet dedup 口径：CDC 约 64 KB 一个 chunk、重复 chunk 跳过、新 chunk 聚成 64 MB block 上传"
+    reliability: "primary"
+    access: "200，2026-12-21"
+  - id: "S12"
+    url: "https://huggingface.co/docs/hub/xet/index"
+    type: "official_doc"
+    role: "Xet 官方定位：chunk 级去重、更小的上传、比 Git LFS 更快的下载"
+    reliability: "primary"
+    access: "200，2026-12-21"
+  - id: "S13"
+    url: "https://pytorch.org/blog/pytorch-and-vllm-partner-with-hugging-face-on-xet-optimized-container-images/"
+    type: "announcement"
+    role: "合作方声明（2026-12-18，PyTorch / vLLM / Hugging Face 共同署名）：为什么层必须未压缩（gzip 把字节搅乱）、经典 registry 的痛点、push/存储/下载/本地盘 4 张表；并明确当时镜像「copied from Docker Hub and GitHub Container Registry」、CI 直推仍在 adding steps——只能当合作声明引用，不能当联合发布"
+    reliability: "primary"
+    access: "200，2026-12-21"
+  - id: "S14"
+    url: "https://github.com/huggingface/hf-containers/pull/34"
+    type: "discussion"
+    role: "官方自我更正（2026-12-01 合入）：README 说 pull 重建层只下变化部分，只有设置 chunk cache 才成立，默认关闭时 pull 整层下载。注意：PR #34 原文用的是旧名 HF_IMAGE_CHUNK_CACHE_BYTES；固定提交 xet.rs:82 与 README L41/L114 的名字是 HF_CONTAINER_CHUNK_CACHE_BYTES（默认 0），正文必须用后者"
+    reliability: "primary"
+    access: "200，2026-12-21"
+  - id: "S15"
+    url: "https://github.com/huggingface/hf-containers/pull/18"
+    type: "benchmark"
+    role: "chunk cache 默认关闭的性能依据（2026-11-03 合入）：冷 pull gradio 10.3/13.0 s、vllm 133.8/135.0 s（有 20 GB cache）vs 无 cache gradio 10.3/10.2 s、vllm 91.2/90.0 s"
+    reliability: "primary"
+    access: "200，2026-12-21"
+  - id: "S16"
+    url: "https://huggingface.co/containers/vllm/vllm"
+    type: "repo"
+    role: "官方文档引用的 Container Repo 示例页（org 命名空间 vllm）：Storage 显示 xet、Total size 6.1 TB、页面字段 Xet deduplication 56.5%（含截取时间与标题限定，不得当作 HF benchmark 结论）"
+    reliability: "primary"
+    access: "200，2026-12-21"
+
+citation_policy:
+  render_rules: >
+    正文引用序号必须渲染为右上角上标（<sup><a href="#ref-N">[N]</a></sup>），并按首次出现顺序从 1 起连续编号；
+    文末 ## 参考资料 按同一顺序重新编号并保留 - [N] 名称: URL 与 [N]: URL 定义（条目前加 <a id="ref-N"></a> 锚点）。
+  min_external_links: 8
+  prefer_sources:
+    - "official_doc"
+    - "repo"
+    - "release_notes"
+    - "announcement"
+    - "issue_or_discussion"
+    - "benchmark"
+  must_cite:
+    - "首次出现的外部专有名词、协议、产品、标准：OCI manifest/digest、diff_id、CDC、Xet、hf containers、cr.hf.co、containerd image store、referrers/attestation/cosign、--preserve-digests"
+    - "所有版本、限额、默认值：chunk cache 默认 0、层 ≤100 GB、manifest ≤4 MiB、pull 计入 Hub rate limit、Docker 29 containerd image store"
+    - "所有可量化结论：2 GB/100 MB 示例、pytorch.org 的 4 张表、PR #18 冷 pull 时间、E2/E3/E4 第 2 轮复跑的本机数字、只读探测的 40/40 与 37/37"
+    - "所有争议与反直觉点：different digests、pull 默认整层下载（PR #34 更正）、无 cache 时 vLLM 下载字节反超经典 registry"
+    - "每处代码引用必须带固定提交 d84c46eb55d7c9fabc7f35201f6fd7ef07d39441 与 file:line"
+  evidence_labeling:
+    rules:
+      - "实测：仅限 research_report.md 与 measurement_plan.md 中真实跑过并可复跑的记录（2026-12-21 的匿名只读探测 P1-P18；E2/E3/E4 以 measurement_plan.md 复跑值为准：gunzip 310784 B、manifest f37e980a…→80387010…、210/212 chunk 209 复用 98.6%/99.1%；layer digest v0=0c5d8972…、diff_id v0=1b949938…、config v0=1ff4760f…）；research_report.md §6.2 的旧值（303616 B、a90b8494…→17c79d86…、209/210 99.5%/98.1%）已作废，不得引用"
+      - "模拟：E4 的 gear-hash CDC 必须写成「模拟，非 xet-core 真实分块」"
+      - "代码推断：因果链（to_tar 改写 → manifest 字节变 → digest 变 → index 变）属代码 + OCI 规范推出，只能用「从客户端代码看 / 按 OCI 规范 / 代码与规范推出」，不得写成「HF 官方表示」"
+      - "未验证：服务端去重实现、xet-core 真实分块、/_hf/blobs 的 created 语义、GC 时延、--preserve-digests 的服务端结果、OCI 工具链兼容性实测、56.5% 的统计公式——要么不写，要么显式标注未验证"
+  forbidden_claims:
+    - "不得写「PyTorch/vLLM 联合发布 cr.hf.co」或「PyTorch 与 vLLM 出品该 registry」；官方公共上线是 HF changelog 2026-12-04，pytorch.org 2026-12-18 只是三方署名的合作声明，且当时镜像从 Docker Hub / GHCR 复制"
+    - "不得写 cr.hf.org，不得把 huggingface.co 当 OCI 数据面"
+    - "不得写「因为少传了 chunk 所以 digest 变了」这类因果倒置；也不得写「chunk 变了多少决定 digest」"
+    - "不得引用第三方聚合/社媒数字：「至少 4x 快」「SGLang 66.5s vs 121.2s」「12 个版本 vLLM 压缩 9 GB / 未压缩 21 GB」等——HF 官方文档、changelog、pytorch.org 博客均无"
+    - "不得把 vllm/vllm 页面的 56.5% 当作 HF 官方 benchmark 结论（它是页面字段，公式未公开，需带截取时间）"
+    - "不得说 hf containers pull 总能省带宽/更快；不得说 --preserve-digests 能对抗 GC（GC 与开关无关，任何 push 路径都一样）"
+    - "不得要求读者设置 HF_IMAGE_CHUNK_CACHE_BYTES（那是 PR #34 的旧名）；可设置的变量名是 HF_CONTAINER_CHUNK_CACHE_BYTES（固定提交 xet.rs:82、README L41/L114，默认 0）"
+    - "不得把 pytorch.org 2026-12-18 的 push/存储/下载/本地盘数字挪用到 --preserve-digests 场景（那四张表是默认路径对比经典 registry；preserve 路径无公开实测，属未验证）"
+    - "不得把文档 L224-227 的 2 GB/100 MB 写成实测数据（原文是 say you rebuild 的假设性示例）"
+    - "不得引用 research_report.md §6.2 的作废旧记录值（gunzip 303616 B、sha256 a90b8494…→17c79d86…、CDC 各 210 chunk / 209/210 / 99.5% / 98.1%）；E2/E3/E4 一律用 measurement_plan.md 复跑值"
+    - "不得把 manifest digest（v0 sha256:f37e980a…）写成 layer digest，也不得把 layer blob digest（v0 sha256:0c5d8972…）写成 manifest digest；四类 digest 引用必须与 measurement_plan E2 记录同名对象一致"
+    - "不得把 V2/V3/V4 之外的代码推断写法与实测混淆；V3（仅 ENV/LABEL）已是 E2 I6 复跑实测，不得再写成「预期」"
+    - "不得编造 benchmark、编造第一人称经历、编造社区踩坑 issue（该仓库当前 0 个 open issue，没有公开踩坑可引）"
+
+structure:
+  narrative_shape: >
+    总分总：开头 3-5 段给总判断（digest 按 manifest 字节算 SHA-256，不被 chunk 数量决定；chunk 只影响上传和存储字节数；只有把 digest 当身份引用且无法重签时才保它）；
+    中段按 Why（全景 + digest 定义）→ What（改了哪几个字段 + 上传/下载的真实边界）→ How（四条判据加一条重签出口 + 三个可复跑实验）；
+    结尾回收判断并给行动清单。
+  opening_total: >
+    开头 150-250 字：先给结论——digest 按 manifest 原始字节算 SHA-256，chunk 列表不参与它的计算；
+    hf containers 默认为了让 Xet 按 chunk 去重，把层改写为未压缩 tar 并把 manifest 里的 digest 换成 diff_id，
+    所以「少改了几个 chunk」只影响上传字节数，digest 却会被整份换掉（内容改动通过改变整层字节间接换 digest，不按改了多少缩放）；然后给出三条读者拿走即用的判据与代价，
+    并说明本文证据分四级（一手来源 / 只读探测 / 本地实测 / 代码推断）。开场配封面图 cover.webp。
+    紧接着用 3 句话给出 SCQA 冲突（迁到 cr.hf.co 后上传省了，但签名与按 digest 固定部署失效），不写「近年来」类开场。
+  sections:
+    - index: 1
+      heading: "只改了一小块 chunk，digest 为什么还是全变？先看清 digest 到底对什么敏感"
+      reader_question: "chunk 只改了一点，digest 却整个换掉，为什么？"
+      purpose: "拆掉误区 1；在进代码之前建立全景认知：把「字节层面的 digest」和「传输层面的 chunk」拆成两条独立的线。第一段必须把标题里「只改了一小块 chunk」标成读者的常见直觉（误区），不得读成本文认领的前提。"
+      evidence_or_visual:
+        - "全景图（mermaid，示意）：docker push 路径 vs hf containers push 路径，标出 byte 改写发生在哪一步"
+        - "对比表（依据：OCI 规范 + 源码，非实测）：layer descriptor digest / diff_id / manifest digest 三者各算什么字节、谁引用"
+        - "S10（OCI config.md L28/L31：DiffID 是未压缩 tar 的 digest，不要与 manifest 里的 layer digest 混淆）"
+        - "S4（oci.rs:19-27：sha256() 就是裸 SHA-256，is_digest() 只认 sha256: + 64 位小写 hex）"
+        - "S6（registry.rs:315-328：manifest digest = sha256(bytes)，无 canonicalization）"
+        - "本地实测（E2，2026-12-21 复跑）：buildx OCI 导出默认 gzip，v0 四个不同哈希对应四个不同对象——layer blob digest sha256:0c5d8972…（blob 493 B）、diff_id sha256:1b949938…、manifest digest sha256:f37e980a…、config digest sha256:1ff4760f…；layer blob digest != diff_id，gunzip 得 310784 B（> big.bin 307200 B）且其 sha256 == diff_id；重跑 v1 与 v0 四项 digest 完全一致"
+        - "精确化表述（第 1 节开头必写）：chunk 是传输/存储层单位，不参与 digest 计算；内容变 → 层字节变 → 层 digest 变 → manifest 字节变 → manifest digest 变，这是间接链条，且不按「改了多少 chunk」的比例缩放"
+        - "内链：runc 源码分析-1（/2017/05/11/analysis-1/）作为 OCI 规范前置阅读"
+      code_policy: "本节不放代码块，只放全景图与概念对照表；若引用 sha256 定义，最多 3 行并配大白话翻译。"
+    - index: 2
+      heading: "hf containers 默认到底改了 manifest 的哪几个字段？（附 cr.hf.co 线上只读证据）"
+      reader_question: "到底是哪一行代码、哪几个字段把 digest 换掉的？线上真的这么存吗？"
+      purpose: "把「digest 变」落到具体字节改写点，并与 chunk 去重彻底解耦；给出线上侧证，而不是只靠读代码。"
+      evidence_or_visual:
+        - "代码块 1（S4，oci.rs:178-195 to_tar）：mediaType→OCI tar、digest→diff_id、size→未压缩 tar 大小、清 containerd.io/* 注解、docker config→OCI config、manifest→OCI manifest；下方必须有大白话翻译"
+        - "代码块 2（S5，push.rs:329 分叉 + 423-430 unchanged）：默认 convert、--preserve-digests 走 preserve；只有转换前后 JSON 语义相等时才复用原字节"
+        - "代码块 3（S5，push.rs:639-668 layer 探针，节选 4-6 行）：HEAD /blobs/<diff_id> 命中就整层跳过，说明去重发生在 diff_id 这一层"
+        - "传导图（mermaid，示意）：layer 字节改写 → manifest 字节变 → manifest digest 变 → index manifests[].digest 变 → attestation 的 vnd.docker.reference.digest 被改写（S5，push.rs:478-536，含 503/518-522）"
+        - "本地实测（E3，2026-12-21 第 2 轮复跑）：按 to_tar 规则改写 v1 的 gzip manifest，manifest digest 由 sha256:f37e980a… 变为 sha256:80387010…，diff_ids 不变，uncompressed tar 310784 B"
+        - "只读探测（实验 D + P6/P7，2026-12-21）：vllm/vllm 的 v0.34.0-x86_64-zstd amd64 manifest 40 个 layer 全是 application/vnd.oci.image.layer.v1.tar，且 40/40 层 digest == diff_id；v0.29.0 为 37/37；index digest sha256:c7fd8911…、amd64 manifest sha256:d88581b6…、config sha256:ed4090fb…（46292 B）；x-xet-hash 是整文件 Xet hash，不是 digest（S6，registry.rs:350-362）"
+        - "S11/S12（Xet dedup：~64 KB chunk、新 chunk 聚成 64 MB block 上传）说明 chunk 参数只作用在 Xet 存储层，不进入 digest 计算"
+      code_policy: "每个代码块（包括节选）下方必须有 2-4 句大白话机制翻译，说清「这段在决定什么」；代码必须标固定提交与行号，行号用 measurement_plan.md 的 E0 命令可复现。"
+    - index: 3
+      heading: "上传省了，pull 也省吗？——四个误区与几条不能越过的数据边界"
+      reader_question: "我只按官方说的用不就行了？省下的到底在哪一段，什么时候反而更贵？"
+      purpose: "拆掉误区 2、3、4；把「省上传 / 省存储 / 省下载 / 占本地盘」拆开，用一手数据说明各自的边界，并纠正对发布关系的误读。"
+      evidence_or_visual:
+        - "对比表（整理自 S1/S7/S8，表本身不是新事实）：docker push / hf containers push 默认 / --preserve-digests 三种路径的层字节、layer descriptor digest、manifest mediaType、上传节省、存储计费、pull 行为"
+        - "S1（L224-227：官方文档示例，假设性举例 say you rebuild a 2 GB layer，改 100 MB → 上传约 100 MB，但该层按 2 GB 计入存储；不得写成实测数据；L222：按推送时大小计一次；L18：OCI 工具链原样兼容；L54/L215-218：需先建仓库、小写名、层 ≤100 GB、manifest ≤4 MiB、pull 计入 rate limit）"
+        - "S13（pytorch.org 2026-12-18，实测数据，但只适用默认路径——未压缩 tar、未开 chunk cache，对比经典 registry；--preserve-digests 路径无公开实测，属未验证，不得把以下数字挪用到 preserve 场景）：push 侧 PyTorch 5.3 GB vs 14.2 GB（−62%）、vLLM 6.2 GB vs 9.8 GB（−36%）；六个 nightly 存储 33.2 vs 85.0 GB、37.9 vs 58.9 GB；下载 PyTorch 10.2 / vLLM 10.0 GB（经典）vs hf containers 10.0 / 13.4 GB vs 开 chunk cache 7.8 / 7.2 GB；本地盘 PyTorch 114/139/193 GB、vLLM 211/305/405 GB；原话解释未开 cache 时 vLLM 反而多下 3.4 GB 是因为 Xet 的 LZ4 压缩比 gzip 轻；并写明当时镜像 copied from Docker Hub and GitHub Container Registry、CI 直推仍在 adding steps"
+        - "S14（PR #34 官方自我更正：pull 只下变化的 chunk 仅当设置 HF_CONTAINER_CHUNK_CACHE_BYTES 才成立，默认 0 即整层下载；PR #34 原文用的是旧名 HF_IMAGE_CHUNK_CACHE_BYTES，固定提交 xet.rs:82 与 README L41/L114 为 HF_CONTAINER_CHUNK_CACHE_BYTES，正文不得要求读者设置旧名）；S9（xet.rs:82-92 cache 默认 0）；S15（PR #18：有 20 GB cache 时 vllm 冷 pull 133.8/135.0 s，无 cache 91.2/90.0 s）"
+        - "S2（2026-12-04 官方公共上线）用于纠正「联合发布」误读；S16（vllm/vllm 页面字段 56.5%，带截取时间与「页面字段」限定）"
+        - "误区拆解块：①chunk 决定 digest ②pull 一定更快/更省 ③--preserve-digests 一劳永逸 ④这是 PyTorch/vLLM 联合发布的 registry"
+        - "内链：stable-diffusion-webui使用和配置（/2023/08/29/stable-diffusion-webui/）作为往期从 Hub 取 AI 产物的对照"
+      code_policy: "本节以对比表和数据表为主，最多 1 个 3 行以内的 CLI 示例（push / copy 加 --preserve-digests），示例下方给一句大白话说明；数字必须带出处与统计口径。"
+    - index: 4
+      heading: "什么时候必须保 digest？——四条判据，与三个不该保的场景"
+      reader_question: "我这个仓库到底要不要加 --preserve-digests？加了失去什么，不加又坏什么？"
+      purpose: "给出可执行的决策判据与代价边界，包括两个最容易被忽略的失败模式：GC 会删无 tag 指向的镜像；多 arch 保 digest 需要本地先集齐所有平台 manifest。"
+      evidence_or_visual:
+        - "决策树（mermaid，示意）：依次问「有没有系统按 digest 引用它」「是否跨 registry 复制并要求源 digest」「是否需要与既有签名/attestation 对应」「是否与既有审计/对账记录绑定」→ 任一为是则追加一问「引用物能否对现有镜像重签 / 重挂 referrers / 生成新 attestation」：可重签则不必 --preserve-digests；不可重签（K8s 按 digest 固定、外部审计对账绑旧 digest）则 --preserve-digests；四项全否则不加"
+        - "代价对照表（依据：S1 L80/L93、S7 cli.py:245-249/268-272、S8 L51-54、S5 push.rs:538-544）：默认 vs --preserve-digests 在层字节、去重、上传量、pull 解压、存储计费上的差异；preserve 路径下上传字节回归 docker push 量级（S1 L80，一手公开声明，无实测数字，不得与 S13 数字混读）"
+        - "S1（L211 GC：registry 会删掉没有任何 tag 指向的镜像及其层；要按 digest 拉取就必须保留 tag——这是所有 push 路径共线行为，与 --preserve-digests 开关无关，不要写成 preserve 的缺点）"
+        - "S5（push.rs:396-399 缺平台报错文案；单测 840-882 固化 preserve 语义与「缺平台必须报错」）；S7（cli.py:268-272 copy 也支持 --preserve-digests）"
+        - "反例（不该保）：只是按 tag 拉取、消费者不引用 digest、更在意上传量与存储去重的镜像；源本身已是未压缩 OCI tar 时转换是 no-op，digest 天然一致（S5 push.rs:423-430，代码推断）"
+        - "前提清单：需要 Docker containerd image store（Docker 29 新装默认，经典 graphdriver 与 Windows 不支持）；仓库必须已存在（否则 NAME_UNKNOWN）"
+        - "内链：Homelab 演进：迈向 100% GitOps 的得与失（/2026/07/05/homelab-gitops-journey/）作为 K8s 按 digest 固定部署的落地场景"
+      code_policy: "命令示例只写官方文档与 cli.py 已确认的用法（hf containers push --preserve-digests IMAGE、hf containers copy --preserve-digests），每条命令后跟一句大白话，不发明参数。"
+    - index: 5
+      heading: "怎么确认我的镜像会被改 digest？两个可实测 + 一个模拟的小实验"
+      reader_question: "你说的是真的吗？我不信，我在自己机器上怎么验？"
+      purpose: "把验证权交给读者，同时建立可信度：实验 1、3 可实测（本地 buildx 与匿名只读），实验 2 明确是模拟，机制本身只能读代码；首句要标清「两个可实测 + 一个模拟」，不得让读者误以为三个都是对 cr.hf.co 的实测。"
+      evidence_or_visual:
+        - "变体矩阵表（依据列区分实测/代码推断）：V1 相同重建（实测四项 digest 一致）、V2 小内容改动、V3 仅 ENV/LABEL（E2 I6 复跑实测）、V4 仅压缩表示变化、V5 hf containers 默认、V6 --preserve-digests、V7 多 arch 含 attestation、V8 源已是未压缩 tar；列出每个变体会动 layer / config / manifest / index 哪几个 digest"
+        - "实验 1（本地实测，E2/E3 复跑）：buildx 导出 scratch 小镜像；`--output type=oci,dest=/tmp/xet-exp/v0.oci` 的 dest 指向一个 .oci 文件（不能是已存在目录），产出是 tar 包；后续脚本读不到包里的 index.json，所以必须先 `mkdir -p x0 && tar -xf v0.oci -C x0` 解包；再检查 sha256(layer blob) != diff_id、sha256(gunzip(layer)) == diff_id、按 to_tar 规则改写的 manifest digest 必变；附 measurement_plan.md 的 E2/E3 命令口径"
+        - "实验 2（模拟，非 xet-core）：2 MiB 样本中间替换 4 KB，用自写 gear-hash 分块得 210/212 chunk（209 复用、98.6% chunk、99.1% 字节可复用），但两份 tar 的 sha256 不等（E4）——必须写明是模拟"
+        - "实验 3（匿名只读，无 token、无写入、不下载 layer 正文）：用匿名 pull token GET manifest + config，统计 digest == diff_id 的层数（0.34.0 为 40/40，0.29.0 为 37/37），并校验顶层 index digest == sha256(index 字节)（I3b）；大白话要把兜底翻出来：如果 tag 被重指向导致 404，就改用记录在案的 sha256:c7fd8911…（index）或 sha256:d88581b6…（amd64 manifest）直接抓，判据仍是层数 N/N 与 mediaType 全等；附 measurement_plan.md 的 E5 命令口径"
+        - "边界声明：push / 注册 / manifest PUT / --preserve-digests 服务端行为需要写权限，本文不做也建议读者不要在公共仓库上做；这部分的机制来自固定提交源码推演（measurement_plan.md 的 E6 十步表）"
+        - "内链：我的开发环境：pkking/dotfiles 配置解析（/2026/02/08/dotfiles/）作为本地 Docker 开发环境的参照"
+      code_policy: "代码块 1（E2/E3 的 docker buildx + tar -xf 解包 + Python 判定脚本）下方必须有逐行大白话翻译，说清每行在验证哪个不变量；`tar -xf` 必需的两句原因要分开写清：①`dest=/…/v0.oci` 指向 .oci 文件（不能是已存在目录），②产出是 tar 包，不解包就读不到里面的 index.json；E5 的 curl 命令同样要翻译（含 tag 404 时改用 sha256:c7fd8911…/d88581b6… 直接抓的兜底）；实验 2 旁边必须出现「模拟」字样。"
+    - index: 6
+      heading: "收尾：把 digest 当身份之前，先回答这三个问题"
+      reader_question: "所以我现在该做什么？"
+      purpose: "回收核心判断，给出可立即执行的清单与后续阅读路径。"
+      evidence_or_visual:
+        - "行动速查表（依据：S1 L80/L211、S7、S5 push.rs:396-399）：问题 1 有没有东西按 digest 引用它（签名/attestation/部署固定/审计）→ 有则先问引用物能否对现有镜像重签（能重签则重签，不必 preserve；K8s 按 digest 固定、外部审计绑旧 digest 时重签无效，只能 --preserve-digests）；问题 2 消费者是否只按 tag 拉取且更看重上传量 → 不加，并留意存储计费按未压缩大小；问题 3 你是否已经保留了 tag（否则 GC 后按 digest 拉不到，加不加开关都一样）"
+        - "下一步清单：先在本地用实验 1 确认自己的构建基线；再对无写权限的公开仓库用实验 3 只读核对；最后在内部仓库对新镜像做一次带 tag 的最小验证；不要把 --preserve-digests 当默认开关"
+        - "内链：GitHub Agentic Workflows 架构解读（/2026/06/27/gh-aw-overview/）作为 Docker sandbox 与镜像预拉的 CI 场景延伸（收尾节仅此一条内链；其余内链定位见 internal_links：§1 runc、§3 stable-diffusion-webui、§4 homelab-gitops-journey、§5 dotfiles）"
+        - "S3（仓库 0 个 open issue：没有公开踩坑可引，这是一条边界而不是反例）"
+      code_policy: "收尾只给 ≤3 行命令速查（hf containers push --preserve-digests IMAGE 等），每条跟一句说明；不引入新数字。"
+  closing_total: >
+    结尾回扣开头判断：digest 按 manifest / blob 的字节序列算 SHA-256；chunk 数量只影响上传和存储字节数，
+    内容改动通过改变整层字节间接换掉 digest，不按改了多少缩放。
+    hf containers 为了让 Xet 按 chunk 去重而默认改写 manifest 字段，这是有意的存储表示选择，代价与收益都写在官方文档里。
+    读者应当根据「digest 是否被当身份引用、引用物能否重签」来决定是否 --preserve-digests：能重签就重签；
+    不能重签（K8s 按 digest 固定、外部审计绑旧 digest）时保住 digest 并接受整层上传与解压成本；
+    无人引用 digest 时就用默认路径拿上传与存储去重收益，并记住两件事——保留 tag 以对抗 GC（与开关无关），pull 想省下载必须显式开启实验性的 chunk cache。
+
+visual_plan:
+  min_content_visuals: 4
+  caption_rule: >
+    每张图/表的说明文字（alt 或图下 1 行）必须写明依据，并明确标注「示意」或「实测」：
+    机制图与决策树标注「示意图，依据：源码 file:line 或官方文档」，有真实数字的表格标注「实测/一手来源，时间与出处」。
+    禁止把示意图写成实测，也禁止把整理表写成新事实。
+  cover:
+    required: true
+    role: "建立主题第一印象：两个同样的镜像，一个 digest 变了、一个没变，中间是 manifest 字节被改写"
+    asset: "cover.webp"
+  panoramic_diagram:
+    type: "mermaid"
+    placement: "开头 1/3（第 1 节，任何代码之前）"
+    purpose: "全景认知对齐：把 docker push 路径与 hf containers push 路径并排，标出字节改写点，以及 chunk 去重发生在另一条支线上"
+    caption: "示意图：依据 helper/src/oci.rs:178-195 与 push.rs:329/538-544/639-668 绘制；不是实测流程"
+    must_express: "两条路径 + 改写发生在 to_tar（manifest 字段）+ chunk 去重发生在 Xet 上传（与 digest 无关）"
+  visuals:
+    - type: "table"
+      placement: "开头 1/3（第 1 节）"
+      purpose: "三个 digest 概念对照（layer descriptor digest / diff_id / manifest digest），消除术语混淆"
+      basis: "依据 OCI image-spec config.md L28/L31 与 registry.rs:315-328；整理表"
+      asset: "inline"
+    - type: "mermaid"
+      placement: "中段（第 2 节）"
+      purpose: "影响传导链：layer 字节改写 → manifest 字节变 → manifest digest 变 → index digest 变 → attestation 引用被改写"
+      basis: "示意图：依据 push.rs:478-536 与测试 push.rs:840-882；单层已由 E3 实测验证"
+      asset: "inline"
+    - type: "table"
+      placement: "中段（第 3 节）"
+      purpose: "三种推送路径对比（docker push / hf containers push / --preserve-digests）"
+      basis: "依据官方文档 containers L80/L222/L227、cli.py:245-249、oci.rs:178-195；整理表，非新事实"
+      asset: "inline"
+    - type: "table"
+      placement: "中段（第 3 节）"
+      purpose: "一手数据摘要：push 上传量、六 nightly 存储、下载量（含/不含 chunk cache）、本地盘四组对照；表下必须写限定句：pytorch.org 2026-12-18 的数字均基于 hf containers push 默认路径（未压缩 tar、未开 chunk cache）对比经典 registry，--preserve-digests 路径无公开实测（未验证）"
+      basis: "实测数据，来源 pytorch.org 博客 2026-12-18；PR #18 冷 pull 时间为实测；文档 L224-227 的 2 GB/100 MB 属官方假设性示例，不得并入本表当实测"
+      asset: "inline"
+    - type: "mermaid"
+      placement: "中段偏后（第 4 节）"
+      purpose: "判别树：四条判据 → 任一为是时追加「引用物能否重签」一问（可重签→不必 preserve；不可重签→preserve），并附 GC 与多平台两个边界分支"
+      basis: "示意图：依据文档 L80/L93/L211 与 push.rs:396-399；不产生新数据"
+      asset: "inline"
+    - type: "table"
+      placement: "结尾前（第 5 节）"
+      purpose: "变体矩阵：每个变体动 layer / config / manifest / index 哪几个 digest，依据列标明实测/代码推断"
+      basis: "实测（V1/V2/V3/V4 来自 E2/E3 第 2 轮复跑）+ 代码推断（V5-V8）；必须保留依据列"
+      asset: "inline"
+    - type: "table"
+      placement: "结尾（第 6 节）"
+      purpose: "行动速查表：三个问题 + 对应动作 + 不要做的事"
+      basis: "依据文档 L80/L211 与 cli.py；整理表"
+      asset: "inline"
+
+measurement_plan:
+  path: ".agents/article-specs/hf-xet-oci-image-digest/measurement_plan.md"
+  focus_question: "为什么只有少量 chunk 变化仍会改变镜像 digest，以及什么时候应该保 digest"
+  owner: "技术证据门（technical-evidence reviewer）"
+  red_lines:
+    - "不注册/登录账号，不申请 HF token，不 push，不 PUT manifest，不触发 GC"
+    - "不拉取大镜像，不下载任何 layer blob 正文；vllm/vllm 仅 GET/HEAD manifest 与 ≤64 KB 的 config"
+    - "不得把未跑过的变体写成实测；不得把 CDC 模拟说成 xet-core 真实分块；不得把代码推断说成实测"
+    - "不得引用第三方聚合站数字（4x 快、SGLang 66.5s vs 121.2s、12 个版本 9 GB/21 GB 等）"
+  experiments:
+    - id: "E0"
+      name: "固定提交与行号核对"
+      kind: "离线只读"
+      command: "git clone https://github.com/huggingface/hf-containers && git checkout d84c46eb55d7c9fabc7f35201f6fd7ef07d39441；对本计划列出的 file:line 逐一 sed -n"
+      expected: "oci.rs:178-195 to_tar、push.rs:329 分叉、push.rs:423-430 unchanged、push.rs:538-544 preserve、push.rs:639-668 layer 探针、registry.rs:315-328 digest=sha256(bytes)、push.rs:840-882 三个单测全部与描述一致"
+      limits: "任何行号不符，正文引用必须按实读结果更正"
+    - id: "E1"
+      name: "manifest digest = 原始字节 SHA-256，无规范化"
+      kind: "离线"
+      command: "python3 对同一 JSON 的两种字段顺序分别 sha256，并比较 json.loads 等价性"
+      expected: "same bytes True；字段重排后 digest 不同 True；json 语义相等 True"
+      limits: "只证明无 canonicalization，不涉及服务端"
+    - id: "E2"
+      name: "变体矩阵：FROM scratch 小镜像 → OCI layout tar 包（V0 基线 / V1 相同内容重建 / V2 追加 12 字节 / V3 仅 ENV+LABEL）"
+      kind: "本地实测"
+      command: "docker buildx build --output type=oci,dest=...（docker 29.10.2、buildx 0.39.1）→ 必先 tar -xf vN.oci -C xN 解包（type=oci 产出是 tar 包，dest 不能是目录）→ python3 读 xN/index.json、manifest、config 打印四类 digest"
+      expected: "V0：sha256(layer blob) != diff_ids[0]（I1），sha256(gunzip(layer)) == diff_ids[0] 且 gunzip 长度 310784 B > big.bin 307200 B（I2），index.manifests[0].digest == sha256(manifest bytes)（I3a）；V1：四项 digest 与 v0 一致（I5）；V2：layer/config/manifest 三项 digest 全变（I4）；V3：layer 与 diff_id 不变、config 与 manifest 变（I6）；顶层 index digest == sha256(index bytes)（I3b）在 E5 路径判定"
+      recorded_reference: "2026-12-21 复跑（layer digest 与 manifest digest 分开记）：V0 layer digest sha256:0c5d8972…（blob 493 B）、index/manifest sha256:f37e980a…、config sha256:1ff4760f…、diff_id sha256:1b949938…、gunzip 310784 B；V1 与 V0 四项完全一致；V2 layer sha256:a7975ba8…（blob 510 B）、index/manifest sha256:25aacfe0…、config sha256:f824994d…、diff_id sha256:4260cde3…、gunzip 311296 B；V3 layer 仍 sha256:0c5d8972…（493 B）、index/manifest sha256:a09bcd14…、config sha256:a18c977e…、diff_id 仍 sha256:1b949938…；hash 随环境可不同，值以复跑实读为准"
+      limits: "buildx 的 compression=uncompressed 在研究环境未生效，输出仍是 tar+gzip；dest 不能指向已存在目录；具体 hash 随环境可不同，但字节长度与不变量必须一致；上轮旧记录（534 B/303616 B/ea64f35c…）来自另一版脚本，已作废"
+    - id: "E3"
+      name: "按 oci.rs:178-195 复现 to_tar：仅表示层改写即换 manifest digest"
+      kind: "本地实测"
+      command: "先 tar -xf v1.oci -C x1 解包；python3 读 x1/ 的 manifest，按 to_tar 规则把 layer mediaType→tar、digest→diff_id、size→未压缩大小、顶层 mediaType→OCI，再 sha256"
+      expected: "manifest digest 变 True；diff_ids 不变 True；uncompressed size 310784 与 E2 的 gunzip 长度一致"
+      recorded_reference: "2026-12-21 第 2 轮复跑：sha256:f37e980a… → sha256:80387010…；hash 随环境可不同，不变量必须为 True"
+      limits: "复现的是规则，不是 hf containers 二进制本身（本机无 hf CLI）"
+    - id: "E4"
+      name: "CDC 分块模拟：少量字节改动 → 绝大多数 chunk 复用但整层 sha256 必变"
+      kind: "本地实测（明确标注为模拟）"
+      command: "python3 生成 2 MiB 确定性数据，中间替换 4 KB，打成 PAX tar，用自写 gear-hash CDC（avg 8 KB / min 2 KB / max 64 KB）比较"
+      expected: "两份 tar 的 sha256 不等 True；chunk 复用率 ≥95%；字节复用率 ≥90%"
+      recorded_reference: "2026-12-21 第 2 轮复跑（确定性脚本，两次一致）：chunks(v1)=210、chunks(v2)=212、reused=209；chunk 复用率 98.6%、字节复用率 99.1%；PAX tar 各 2099200 B，sha256 不等；上轮旧记录（209/210、99.5%、98.1%）已作废"
+      limits: "不是 xet-core 的真实分块算法；不能用于宣称 cr.hf.co 的真实字节节省"
+    - id: "E5"
+      name: "匿名只读核对 cr.hf.co：线上层身份 = 未压缩 tar 且 descriptor digest == diff_id"
+      kind: "只读线上探测"
+      command: "匿名 token（huggingface.co/api/registry/token，scope=repository:vllm/vllm:pull）→ GET 四种 Accept 的 manifest（tag 漂移或 404 时改抓记录在案的 index digest sha256:c7fd8911…）→ 取 amd64 子 manifest → GET config → python3 统计 digest == diff_ids[i] 与 mediaType，并校验顶层 index digest == sha256(index 响应体)"
+      expected: "所有 layer 的 mediaType 为 application/vnd.oci.image.layer.v1.tar；digest == diff_id 为 N/N（0.34.0 为 40/40，0.29.0 为 37/37）；响应头 docker-content-digest（顶层 index digest）== sha256(index 响应体字节)（I3b）"
+      recorded_reference: "index digest sha256:c7fd8911ee509d3bb52a91739990e3f639d5e7ce2d794e07de6aa431517110c0（667 B）；amd64 manifest sha256:d88581b65a4a4cb9e251549d2c9326d870e6a671d28bc936b1491d54344473b2（6329 B）；config sha256:ed4090fb…（46292 B）；第 4 层 HEAD content-length 3072、x-xet-hash 4e32bee1…；匿名请求 pull,push 被降级为 pull；_hf/xet-token?op=write 为 401 insufficient_scope"
+      limits: "仅证明存储形态与 descriptor digest == diff_id；无法推出服务端去重查询、GC 时延、xet-core 分块算法；tag 可被重指向或删除，此时改用记录在案的 digest 抓取，层数 N/N 与 mediaType 全等仍为判据，并记录实际抓到的 digest"
+    - id: "E6"
+      name: "写路径与 --preserve-digests 的降级路径：固定提交读码推演（十步表）"
+      kind: "代码推断（不可匿名运行）"
+      command: "无法运行 push / manifest PUT / 注册（需 HF 写权限）；按 measurement_plan.md 的十步表逐行核对 push.rs:329、546-559、639-668、423-430、478-536、538-544、396-399、单测 840-882、oci.rs:178-195、registry.rs:315-328 与文档 L80/L93/L211"
+      expected: "每一步都能对上源码语句；正文机制句在句末带 [代码推断] 或等价标签（如「从客户端代码看」），不得写成官方原话"
+      limits: "不验证服务端实现与 --preserve-digests 的真实服务端结果；OCI 工具链兼容性未实测（本机无 skopeo/crane/oras/cosign/podman）"
+  variant_matrix_digest_impact:
+    - variant: "V0 基线 buildx gzip 导出"
+      layer: "sha256:0c5d8972…（gzip blob 493 B）"
+      config: "sha256:1ff4760f…"
+      manifest: "sha256:f37e980a…"
+      index: "sha256:f37e980a…（单平台导出，index.json 指向该 manifest）"
+      basis: "实测（E2 复跑；layer 与 manifest 是不同哈希）"
+    - variant: "V1 相同内容重建"
+      layer: "与 v0 一致"
+      config: "与 v0 一致"
+      manifest: "与 v0 一致"
+      index: "与 v0 一致"
+      basis: "实测（E2 I5 第 2 轮复跑：四项 digest 全同）"
+    - variant: "V2 小内容改动（+12 字节）"
+      layer: "变（sha256:a7975ba8…，blob 493→510 B）"
+      config: "变（sha256:f824994d…，因 diff_ids 变）"
+      manifest: "变（sha256:25aacfe0…）"
+      index: "变"
+      basis: "实测（E2 I4 复跑）"
+    - variant: "V3 仅 ENV/LABEL 元数据"
+      layer: "不变（仍 sha256:0c5d8972…，493 B）"
+      config: "变（sha256:a18c977e…）"
+      manifest: "变（sha256:a09bcd14…）"
+      index: "变"
+      basis: "实测（E2 I6 复跑确认：diff_ids[0] 仍 sha256:1b949938…）"
+    - variant: "V4 仅压缩表示变化（同一 tar：gzip ↔ 未压缩）"
+      layer: "变（gzip sha256 ↔ diff_id）"
+      config: "不变"
+      manifest: "变"
+      index: "变"
+      basis: "实测（E2 I2 + E3）"
+    - variant: "V5 hf containers push 默认（to_tar 改写 + mediaType 统一 OCI）"
+      layer: "变（换成 diff_id）"
+      config: "通常不变（除非 diff_ids 本就变）"
+      manifest: "变"
+      index: "变（多 arch 时）"
+      basis: "代码推断（E6 1-7）+ 只读侧证（E5 40/40、37/37）"
+    - variant: "V6 --preserve-digests"
+      layer: "与源一致"
+      config: "与源一致"
+      manifest: "与源一致"
+      index: "与源一致（需本地集齐全部平台 manifest）"
+      basis: "代码推断（E6 8-9）+ 文档 L80"
+    - variant: "V7 多 arch index（含 attestation）"
+      layer: "同 V5"
+      config: "同 V5"
+      manifest: "子 manifest 变"
+      index: "变，且 attestation 注解 vnd.docker.reference.digest 被改写"
+      basis: "代码推断（push.rs:478-536）"
+    - variant: "V8 源本身已是未压缩 OCI tar"
+      layer: "与源一致"
+      config: "与源一致"
+      manifest: "与源一致（unchanged() no-op）"
+      index: "与源一致"
+      basis: "代码推断（push.rs:423-430）"
+  pass_criteria:
+    - "E1；E2 的 I1/I2/I3a/I4/I6（I5 记录为「同环境重建一致」）；E3；E4（chunk 复用 ≥95% 且整层 sha256 必变）；E5 的 N/N 与 I3b（顶层 index digest == sha256(index 字节)）；E2/E3 的 I7（仅压缩表示变化时 diff_ids 与 config digest 不变、manifest digest 变）——逐条打印为期望值"
+    - "正文所有数字与机制句都带四级标签之一（一手来源 / 只读探测 / 本地实测 / 代码推断）；E4 必须写「模拟」；代码推断机制句在句末带 [代码推断] 或等价标签"
+    - "数字与文档命令自洽：E2/E3/E4 只用复跑值（gunzip 310784 B > 307200 B、manifest f37e980a…→80387010…、210/212 chunk 209 复用 98.6%/99.1%）；禁止引用 research_report.md §6.2 的作废旧值（303616 B、a90b8494…→17c79d86…、209/210 99.5%/98.1%）"
+    - "digest 归属不写错：layer blob digest（v0 sha256:0c5d8972…）、diff_id（v0 sha256:1b949938…）、manifest digest（v0 sha256:f37e980a…）、config digest（v0 sha256:1ff4760f…）四个值对象分明；E2 记录已分别记全且注明 hash 随环境可不同、以复跑实读为准"
+    - "所有 file:line 在固定提交 d84c46eb55d7c9fabc7f35201f6fd7ef07d39441 上可 sed 复现；所有外链 200 可开"
+    - "pull 侧不得宣称默认只下变化 chunk；不得宣称 --preserve-digests 能对抗 GC（GC 与开关无关）"
+    - "只允许引用本研究基线内的数字，出现任何其他数字即判不通过"
+    - "环境变量名唯一真值：HF_CONTAINER_CHUNK_CACHE_BYTES（固定提交 xet.rs:82、README L41/L114，默认 0）；PR #34 原文旧名 HF_IMAGE_CHUNK_CACHE_BYTES 只能作为引文出现，正文不得要求读者设置旧名"
+    - "适用范围不挪用：pytorch.org 数字只适用 hf containers push 默认路径对比经典 registry，不得挪到 --preserve-digests；文档 L224-227 的 2 GB/100 MB 必须写成官方假设性示例"
+  forbidden:
+    - "编造 benchmark 或耗时"
+    - "把代码推断包装成官方声明"
+    - "把模拟包装成 xet-core 实测"
+    - "写出 cr.hf.org 或把 huggingface.co 当 OCI 数据面"
+    - "把 cr.hf.co 写成 PyTorch/vLLM 联合发布"
+    - "把 pytorch.org 的 −62%/−36%/10.0 GB/13.4 GB 挪用到 --preserve-digests 场景"
+    - "要求读者设置 HF_IMAGE_CHUNK_CACHE_BYTES"
+
+faq:
+  - question: "cr.hf.co 是 PyTorch、vLLM 和 Hugging Face 联合发布的 registry 吗？"
+    answer: "官方公共上线是 HF changelog 2026-12-04（S2）；pytorch.org 2026-12-18 的博客是三方署名的合作声明（S13），文中明说当时镜像是从 Docker Hub 和 GitHub Container Registry 复制过去的，CI 直推还在 adding steps。"
+  - question: "digest 是按 chunk 列表算出来的吗？"
+    answer: "digest 按某个字节序列算 SHA-256：manifest digest 对 manifest JSON 的原始字节算，layer descriptor digest 对 registry 里存的 blob 字节算（S4、S6、S10）。chunk 是 Xet 传输与存储的单位，只影响上传/存储字节数。"
+  - question: "加了 --preserve-digests 是不是就安全了？"
+    answer: "不能这么理解。registry 会删除没有任何 tag 指向的镜像和层，要按 digest 拉取就必须保留 tag（S1 L211）；多 arch 下还需要本地先集齐所有平台的 manifest，否则会报 missing locally（S5 push.rs:396-399）。"
+  - question: "hf containers pull 一定更快或更省流量吗？"
+    answer: "不一定。chunk cache 默认关闭（HF_CONTAINER_CHUNK_CACHE_BYTES=0，S9 xet.rs:82-92），关着时 pull 是整层下载（S14 PR #34 官方更正；PR #34 原文用旧名 HF_IMAGE_CHUNK_CACHE_BYTES，固定提交已改名为 HF_CONTAINER_CHUNK_CACHE_BYTES）；pytorch.org 实测不带 cache 时 vLLM 下载 13.4 GB，反而比经典 registry 的 10.0 GB 多（S13）；冷 pull 带 20 GB cache 时 vllm 133.8/135.0 s，比不带 cache 的 91.2/90.0 s 更慢（S15）。"
+  - question: "为什么不开 cache 时下载字节反而更多？"
+    answer: "pytorch.org 博客的解释是：Xet 自己用 LZ4 做压缩，压缩率比 gzip 轻，所以未压缩存储带来的传输量在不开 cache 时可能高于经典 registry（S13）。"
+  - question: "这个机制有官方原话吗？"
+    answer: "官方只给了结论和开关：hf containers stores layers uncompressed, the images it pushes get different digests than with docker push，以及 --preserve-digests 的代价（S1 L80）。「to_tar 改写字段 → manifest 字节变 → digest 变 → index 变」这条因果链是按 OCI 规范和客户端源码推出的（S4、S5、S10），文章必须按「代码推断」表述，并已有本地实测 E3 与 cr.hf.co 匿名只读的 40/40、37/37 层作为支撑。"
+  - question: "还能用 docker pull cr.hf.co/... 吗？"
+    answer: "能，但官方博客说会更慢：层是未压缩存储，Docker 要下更多数据，而且每层还是单连接（S13）。"
+
+internal_links:
+  - title: "runc 源码分析-1 概述"
+    permalink: "/2017/05/11/analysis-1/"
+    placement: "第 1 节（digest 概念之后）"
+    anchor_text: "OCI 运行时规范与 runc 的位置"
+    reason: "该文 tags 含 container, oci, docker, k8s，可作为本文 OCI image manifest / digest 的前置阅读。"
+  - title: "Homelab 演进：迈向 100% GitOps 的得与失"
+    permalink: "/2026/07/05/homelab-gitops-journey/"
+    placement: "第 4 节（判据：按 digest 固定部署）"
+    anchor_text: "用 K8s 声明式部署的踩坑复盘"
+    reason: "谈镜像与部署固定问题的真实落地场景，承接「K8s 按 digest 固定」这一判据。"
+  - title: "GitHub Agentic Workflows 架构解读：从 workflow.md 到安全可控的 Agent 自动化"
+    permalink: "/2026/06/27/gh-aw-overview/"
+    placement: "第 6 节（下一步：CI 里预拉镜像）"
+    anchor_text: "CI 里的 Docker sandbox 与镜像预拉"
+    reason: "该文讲 Docker sandbox 与镜像预拉，可与「CI 直推 cr.hf.co」的后续演进对照。"
+  - title: "我的开发环境：pkking/dotfiles 配置解析"
+    permalink: "/2026/02/08/dotfiles/"
+    placement: "第 5 节（本地实验环境）"
+    anchor_text: "容器内的开发环境配置"
+    reason: "文内提到 Docker 容器内工作；注意按 front matter 日期使用 /2026/02/08/，不要照抄 homelab 文中写错的 /2026/02/07/。"
+  - title: "stable-diffusion-webui使用和配置"
+    permalink: "/2023/08/29/stable-diffusion-webui/"
+    placement: "第 3 节（AI 镜像与 Hub 产物）"
+    anchor_text: "往期从 Hub 取 AI 产物的记录"
+    reason: "文内引用 Hugging Face 模型下载，作为「从 Hub 取 AI 产物」的往期对照。"
+
+review_passes:
+  policy: >
+    五个审稿门全部由独立、只读的审稿者执行：审稿者不得是起草正文的人，不得修改 source/，
+    只读 article-spec.yml、measurement_plan.md、research_report.md 与草稿，逐门输出 pass/fail 报告。
+    任何一门 fail，drafter 必须修改草稿后重跑该门；五门全绿前不得进入配图与发布。
+  gates:
+    - gate: 1
+      name: "技术证据门 (technical-evidence)"
+      mapped_editor_norms:
+        - "editor-evidence：全景对齐拦截（出现第一个深水区代码块前必须有认知对齐章节/全景图）"
+        - "editor-evidence：强制翻译拦截（每个代码块正下方必须有大白话机制翻译）"
+        - "editor-evidence：空洞陈述拦截（宣称「机制是…」必须紧跟代码、命令或数据）"
+        - "editor-evidence：全景图防泛化拦截（全景图必须画出本系统特有链路：to_tar 改写点与 Xet chunk 去重两条支线）"
+        - "editor-citation：事实来源核查（性能、版本、默认值、限额、API 行为必须有一手来源；二手聚合数字一律拦截）"
+      required: true
+      read_only: true
+      checks:
+        - "对照 measurement_plan.md 的 E0-E6：所有不变量可由审稿者独立复跑或 sed 复现，结论与草稿一致"
+        - "每个代码块都有固定提交 d84c46e… 与 file:line，且下方 2-4 句大白话翻译说清它在决定什么"
+        - "因果链用「代码推断」表述，禁止写成「HF 官方表示」；E4 写明是模拟、非 xet-core 算法"
+        - "凡声称「实测」的数字，都必须能在 measurement_plan.md 复跑记录里找到同值（E2/E3/E4 的不变量与 byte 长度、P1-P18）；E4 的计数必须精确为 210/212 / 209 / 98.6% / 99.1%，不得写旧值 209/210 / 99.5% / 98.1%"
+        - "四类 digest 不得互相顶替：layer blob digest（v0 = sha256:0c5d8972…）、diff_id（v0 = sha256:1b949938…）、manifest digest（v0 = sha256:f37e980a…）、config digest（v0 = sha256:1ff4760f…）在正文任何位置必须与 measurement_plan E2 记录中的同名对象一致；禁止把 f37e980a… 写成 layer digest，也禁止把 0c5d8972… 写成 manifest digest"
+        - "E2/E3 命令可跑性：脚本先 tar -xf 解包再读（dest 不能是目录），E2 的 gunzip 长度与 big.bin=307200 B 算术自洽（310784 > 307200），且 V3 按实测口径写（E2 I6 已复跑确认）"
+        - "没有任何未在基线中出现的数字、耗时或 benchmark；没有编造社区踩坑 issue（仓库 0 open issue）"
+        - "pytorch.org 的数字只出现于默认路径语境，未挪用到 --preserve-digests；文档 L224-227 的 2 GB/100 MB 写成官方假设性示例"
+        - "chunk cache 变量名只用 HF_CONTAINER_CHUNK_CACHE_BYTES；旧名 HF_IMAGE_CHUNK_CACHE_BYTES 若引 PR #34 原话必须标注旧名"
+        - "正文机制句在句末带 [代码推断] 或等价标签；每个 H2 证据均不空缺"
+    - gate: 2
+      name: "结构门 (structure)"
+      mapped_editor_norms:
+        - "blog-writer 总分总要求：开头 3-5 段给判断，中段 Why → What → How，结尾回收并给行动"
+        - "editor-evidence：代码深水区之前必须有全景认知对齐"
+        - "devils-advocate 摩擦力要求：至少 2 个硬误区、明确的 trade-off 与「什么时候绝对不要用」"
+      required: true
+      read_only: true
+      checks:
+        - "开头 150-250 字内能读到 core_claim 的等价判断，且没有「本文将探讨」类开场"
+        - "中段顺序严格是 Why（第 1 节）→ What（第 2、3 节）→ How（第 4、5 节）；结尾是选择指南与下一步"
+        - "每个 H2 都是读者问题或信息型标题，且 H2 下前两行内回答该问题"
+        - "第 1 节的全景图出现在任何代码块之前"
+        - "至少 2 个误区、至少 3 个硬案例/数据、明确的边界与代价、可执行行动清单都在正文中可定位"
+        - "至少 4 条内链使用真实 permalink 且位置与理由对应：§1 /2017/05/11/analysis-1/、§3 /2023/08/29/stable-diffusion-webui/、§4 /2026/07/05/homelab-gitops-journey/、§5 /2026/02/08/dotfiles/、§6 /2026/06/27/gh-aw-overview/（收尾节仅此一条，与 internal_links 单一取径一致）"
+        - "第 1 节与开头都出现精确化表述：chunk 不参与 digest 计算，内容变通过改变整层字节间接换 digest，不按改了多少缩放"
+        - "第 4 节决策树包含第三条出口（可重签则不必 preserve；K8s 按 digest 固定 / 外部审计绑旧 digest 时重签无效）"
+    - gate: 3
+      name: "视觉门 (visual)"
+      mapped_editor_norms:
+        - "editor-format：mermaid 节点文字含特殊字符必须加双引号，避免渲染崩塌"
+        - "editor-format：图片必须相对路径（cover.webp 等），不得出现绝对本地路径"
+        - "blog-writer 配图规范：封面 + 至少 3 张内容图；开头 1/3、中段、结尾前都有视觉停顿；纯文字不超过 700-1000 字必须有图表/表格/代码"
+      required: true
+      read_only: true
+      checks:
+        - "cover.webp + 至少 4 张内容视觉（至少 3 个 mermaid/表格组合），且每张都有实际论证用途而不是装饰"
+        - "每个核心论点（digest 定义、字段改写、路径对比、决策判据）至少被一张图或一张表直接支撑"
+        - "每张图的说明文字写明依据并标注「示意」或「实测/一手来源」；没有任何示意图被写成实测"
+        - "mermaid 语法检查通过（含括号/冒号/加号的文本用双引号包裹），architecture/表格不依赖外链资源"
+        - "图片全部用相对路径，资源放在 source/_posts/hf-xet-oci-image-digest/ 下"
+    - gate: 4
+      name: "引用门 (citation)"
+      mapped_editor_norms:
+        - "editor-citation：所有英文缩写、项目名、大写技术词首次出现必须带 [N] 角标"
+        - "editor-citation：基础概念只加角标不括号解释，冷门概念才附极简括号解释（防说教）"
+        - "editor-citation：文末必须有 ## 参考资料，正文所有 [N] 与文末条目和 [N]: URL 定义一一对应"
+        - "editor-citation：关键事实主张必须有一手来源；只有二手转述的必须弱化或补链接"
+      required: true
+      read_only: true
+      checks:
+        - "至少 6 个（目标 8 个以上）一手来源，全部来自本 spec 的 sources，URL 逐字一致且可 200 打开"
+        - "禁用说法零出现：cr.hf.org、PyTorch/vLLM 联合发布、huggingface.co 当 registry、未验证社媒数字、把 56.5% 说成官方 benchmark 结论"
+        - "每个可量化数字都能指到具体来源或实验编号（S1 L224-227 假设性示例、S13 四张表且拆开写 PyTorch 114/139/193 与 vLLM 211/305/405、S15、E2/E3/E4 第 2 轮复跑值、P1-P18）"
+        - "vllm/vllm 页面字段 56.5% 若出现，必须带截取时间与「页面字段、公式未公开」限定"
+        - "动机类表述全部标注为公开声明（带出处）或显式推断（带「从客户端代码看/按 OCI 规范」）"
+        - "S13 四张表旁边有「仅适用于 hf containers push 默认路径（未压缩 tar、未开 chunk cache）对比经典 registry；--preserve-digests 无公开实测」限定句；无任何 S13 数字被挪用到 preserve 场景"
+        - "chunk cache 变量名只用 HF_CONTAINER_CHUNK_CACHE_BYTES；旧名 HF_IMAGE_CHUNK_CACHE_BYTES 若出现仅作 PR #34 引文并标注旧名"
+    - gate: 5
+      name: "可读性门 (readability)"
+      mapped_editor_norms:
+        - "editor-copy：删除 AI 腔与套话（不是……而是、最真实的、很多时候、总而言之、毫无疑问、本文将探讨）"
+        - "editor-copy：消灭说教感，改为同行探讨口吻"
+        - "editor-copy：压缩可删废话"
+        - "editor-copy 的「增强现场感」在本项目被用户优先级覆盖：第一人称只能用于真实做过的实验或只读探测，禁止编造经历与吐槽"
+      required: true
+      read_only: true
+      checks:
+        - "ADHD 友好：结论先行，段落 1-3 句，段间有信息推进；没有超过 700-1000 字无视觉停顿的文字墙"
+        - "每个术语首次出现都有平实的 1 句解释或角标跳转；不出现连续未解释的行话"
+        - "所有第一人称句子都能对应 research_report.md / measurement_plan.md 的真实实验或只读探测记录，否则必须改成可核查陈述或标注推断"
+        - "没有任何编造的踩坑故事、虚拟耗时数字或模拟的「我踩了个坑」语气"
+        - "小标题信息量高（读者只看 H2 就能复述全文论证线）"
+
+regeneration_policy:
+  preserve_core_claim: true
+  preserve_slug: true
+  refresh_date_on_material_change: true
+  allow_rewrite: true
+  require_source_refresh: true
+  require_tone_pass: true
+  preserve_measurement_plan: true
+  require_readonly_reviewers: true
+  recheck_commit_pin: true
+  notes: >
+    若 hf-containers 有了新提交或官方文档改口（例如 --preserve-digests 语义、chunk cache 默认值、
+    GC 行为），必须先更新固定提交与 measurement_plan.md，再重跑五门；不得在旧证据上改写结论。
+
+revision_log:
+  - date: "2026-12-21"
+    change: "创建文章规约与配套 measurement_plan.md"
+    reason: "把 research_report.md（2026-12-21）转成可审、可复跑、可复核的文章契约"
+  - date: "2026-12-21"
+    change: "第 1 轮 Devil's Advocate 驳回后的修订：统一 chunk cache 变量名、单一内链位置、I3 拆分与 pass_criteria 补全、S13 适用边界、chunk/digest 精确化、决策树第三条出口、2 GB/100 MB 标注文档示例，并改写否定对举句式"
+    reason: "逐条落实 advocate_critique.md §7 的 7 条 must-fix（4 硬 + 3 sharpening）与 3 条软性建议：环境变量名统一为 HF_CONTAINER_CHUNK_CACHE_BYTES（PR #34 旧名仅作引文）；删除 §6 内链四连清单，内链位置与 internal_links 唯一口径；measurement_plan 的 I3 拆为 I3a/I3b 并将 I3a/I3b/I7 列入 pass_criteria；pytorch.org 数字钉死默认路径；2 GB/100 MB 标为官方假设性示例；stance/§1 加间接链条精确化句；§4 决策树补「引用物能否重签」第三条出口"
+  - date: "2026-12-21"
+    change: "第 2 轮 Devil's Advocate 驳回后的修订：E2/E3 脚本加 tar -xf 解包（dest 产出是 tar 包、不能是目录）；E2/E3/E4 记录值与 article-spec 引用数字改为第 2 轮复跑真值（310784 B、f37e980a→80387010、210/212 209 98.6%/99.1%）并作废旧研究记录；V3 升为实测（E2 I6 复跑确认）；E5 补按 digest 直接抓取兜底；S13 拆开写 PyTorch/vLLM 本地盘；§5 标题改「两个可实测 + 一个模拟」"
+    reason: "逐条落实 advocate_critique.md（第 2 轮）§7 的 3 条 must-fix 与 3 条软建议：①E2/E3 命令与脚本可跑（tar -xf 解包、root 指向 xN、limits 注明 tar 包与 dest 不可为目录，§5 code_policy 要求翻译 tar -xf）；②E2/E3/E4 的 recorded_reference 与 hard_cases/§1/§2/§5/表格全部换成复跑真值，并在 measurement_plan §0 新增第 7 条、citation_policy 与 pass_criteria 封死旧值（303616 B、a90b8494→17c79d86、209/210 99.5%/98.1%）；③取消 V3「预期/推断、禁写实测」与 I6 必 True 的互斥，V3 与 V1 均改为 E2 复跑实测；软建议：E5 tag 漂移改用记录 digest、S13 拆开 PyTorch 114/139/193 与 vLLM 211/305/405、§5 标题标「两个可实测 + 一个模拟」、§1 purpose 注明标题口吻属误区"
+  - date: "2026-12-21"
+    change: "第 3 轮 Devil's Advocate 驳回后的修订：纠正 layer digest 与 manifest digest 的张冠李戴（layer blob digest v0=0c5d8972…、manifest v0=f37e980a…、diff_id v0=1b949938…、config v0=1ff4760f…），在 E2 记录与变体矩阵补记 layer digest 实测值；§5 实验 1 拆句写清 dest 是 .oci 文件 + 产出是 tar 包 + 须 tar -xf；§5 实验 3 翻出 tag 404 改用记录 digest 兜底；gate 1 与 pass_criteria 增加四类 digest 不得互代查封项"
+    reason: "逐条落实 advocate_critique.md（第 3 轮）§7：①硬项——把 article-spec 的 hard_cases/§1 证据、measurement_plan §5 引用清单中误标为 layer digest 的 sha256:f37e980a… 改回 manifest digest，layer blob digest 改为实测值 sha256:0c5d8972…（v0，blob 493 B），并在 measurement_plan E2 记录与 §3 变体矩阵 V0/V2/V3 补记 layer digest（v2=a7975ba8…、v3 仍 0c5d8972…）、diff_id（v2=4260cde3…）与 config/manifest 全值，注明 hash 随环境可不同、以复跑实读为准；实测复跑确认原文所列全部字节长度与计数（493/510 B、310784/311296 B、210/212 209 98.6%/99.1%、f37e980a→80387010）逐位一致；②软项——§5 实验 1 拆成「dest 指向 .oci 文件（不能是已存在目录）」+「产出是 tar 包，必须先 tar -xf 解包才能读 index.json」两句，code_policy 要求逐行翻译 tar -xf；③软项——§5 实验 3 大白话翻出「tag 被重指向导致 404 时改用记录在案 sha256:c7fd8911…（index）/sha256:d88581b6…（amd64 manifest）直接抓，判据仍是 N/N 与 mediaType 全等」；④连带——gate 1、citation_policy.forbidden_claims 与 pass_criteria 新增「四类 digest 不互代」条款；research_report.md §6.2 归 researcher 所有，本轮不改该文件，作废口径由 measurement_plan §0 第 7 条与 spec 封条约束主笔"
