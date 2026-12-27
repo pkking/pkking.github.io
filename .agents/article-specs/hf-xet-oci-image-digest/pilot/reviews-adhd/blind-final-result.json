@@ -1,0 +1,30 @@
+{
+  "sha256": "22499b5beb99e2321f9e0865844f7525c8c0a118fe2b18ea897f509175a40f7d",
+  "result": {
+    "awkwardSentences": [
+      "把最近几次发布列出来，挑出每次只改一小块、并且多个版本大半相同的那几次，就值得试。 — starts as two imperatives (把…列出来 / 挑出…) then dangles into 就值得试 with no subject; a listener waits for what is worth trying. Should be 「…那几次才值得试」 or split.",
+      "只有开了本地缓存，而且缓存里已经有上次下载的内容，才可能只下载改动的那部分。 — three stacked conditions plus 才可能 in one breath; clear on paper, muddy aloud.",
+      "存储计费还是按没压缩的大小算。 — 没压缩的大小 is conversational and slightly off-register next to 本地缓存/指纹; 未压缩 reads cleaner.",
+      "查一下部署和 CI 里有没有把镜像按指纹锁死[1]。 — the citation marker sits between 锁死 and the full stop, breaking spoken flow and rendering as a lone [1] on its own line on mobile."
+    ],
+    "evidenceSummary": "Read /tmp/review-visual-r4/mobile-01-top.png (390x844 first screen: title 拉镜像不用换客户端，反复重建大镜像能省上传, meta 2026-12-21 | 2026-12-27 | DevOps, both bolded audience blocks with inline 下一步, and the 先别急 block) and /tmp/blind-firstscreen-r4.txt. From the rendered artifacts alone I can restate both audience benefits (A: pull as-is with existing Docker/K8s, no client swap, local cache required to save traffic; B: rebuilds upload only the changed slice, unchanged skipped, shared across versions), a non-applicable condition plus caution (push-once single-version small images; digest-pinned deployment/signing requires deciding re-sign vs keep digest first), and the next step for each audience (A: audit deployment and CI for digest pinning; B: list recent releases and pick small-delta, mostly-identical ones). Honest caveats are visible: default whole-layer download saves no traffic, and storage billing is on uncompressed size. Phrasing issues are real but local (one dangling clause in B's next step, one over-stacked conditional in A's cache sentence), so the FAIL bar is not met. This is one independent blind read-only check of rendered artifacts only; not user testing and makes no claim about any reader population. No files were edited.",
+    "findings": [
+      "Both audiences are named in bold with a one-line verdict, explanation, and their own 下一步, so benefit restatement is easy.",
+      "Caveats are stated up front: default whole-layer download (no traffic saving), local-cache precondition, storage billed on uncompressed size.",
+      "Layout: 下一步： is bolded but inline inside running paragraphs, so on a 390px screen both action steps are visually buried in body copy; the 先别急： block, which starts its own paragraph, scans much better.",
+      "Audience B's bold lead-in (反复重建，值得试) states no benefit; the actual benefit (只传改动的那一小块) only appears in the following paragraph. Audience A's lead-in does carry the benefit (能直接拉，不用换客户端).",
+      "Audience A's stated next step (查部署和 CI 有没有把镜像按指纹锁死) may not be a puller's call to make, while the step that is theirs (开本地缓存) appears in the benefit sentence rather than under 下一步.",
+      "Meta line renders two unlabeled dates (2026-12-21 / 2026-12-27) plus DevOps; without labels a reader cannot tell publish vs update date."
+    ],
+    "mustFix": [
+      "Repair the dangling clause in audience B's next step (…那几次才值得试, or split into a separate sentence).",
+      "Put 下一步： on its own line/paragraph so both action steps are scannable on mobile instead of inline in body copy.",
+      "State the concrete benefit in audience B's bold lead-in (e.g. 反复重建的人：只传改动的那一小块)."
+    ],
+    "nextStep": "Two audience-specific next steps are stated on the first screen: (A) check whether deployment and CI pin the image by digest [1]; (B) list recent releases and pick the ones where each only changed a small piece and several versions are mostly identical — those are worth trying.",
+    "nonApplicable": "Push-once, single-version small images should not migrate (先别急). And if deployment or signing is pinned by digest, decide before switching whether to re-sign or keep the original digest.",
+    "readerA": "Pull-only reader: keeps pulling as-is — the Hugging Face mirror repo works with existing Docker/K8s, no client swap. Traffic only drops if local cache is enabled; by default it is still whole-layer download, and even with cache on, only when the cache already holds the previous download can it fetch just the changed part. Their stated next step: check whether deployment and CI pin the image by digest [1].",
+    "readerB": "Frequent large-image publisher: repeated rebuilds are the case where it is worth trying — each push uploads only the changed slice, unchanged content is skipped, and multiple versions share that content. Also warned that storage billing is still computed on uncompressed size. Their stated next step: list recent releases and pick the ones where each changed only a small piece and several versions are mostly identical.",
+    "verdict": "PASS"
+  }
+}

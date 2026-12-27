@@ -1,0 +1,30 @@
+{
+  "evidenceSummary": "Verified frozen manuscript SHA-256 22499b5beb99e2321f9e0865844f7525c8c0a118fe2b18ea897f509175a40f7d (matches required value). Read AGENTS.md, .agents/ARCHITECTURE.md, binding pilot/readability-brief.md, pilot/pyramid-brief.md, readability-diagnosis.md, run-log.md, the full manuscript (521 lines), and diffed rev3.md (SHA 117e3554... per brief) against the frozen file: a 147-line unified diff restricted to readability wording/CSS/paragraph splits and the appendix old-variable-name note. Gate checks all pass with no regression; no writes made to repository (temp dir /tmp/review-structure-pyramid-r4 only; fixed-commit xet.rs spot-check via raw.githubusercontent.com).",
+  "findings": [
+    "Delta scope: `diff -u .agents/article-specs/hf-xet-oci-image-digest/pilot/readability-revisions/rev3.md source/_posts/hf-xet-oci-image-digest.md` is a 147-line diff limited to description/first-screen plain-language wording (L14, L26-34), mobile CSS (L49-50), intro evidence-source description (L67), move of the legacy chunk-cache variable name out of the main body into the appendix pointer (L85 -> L430), cold-start wording (L87), lead sentence of H3 preserve-digest (L109), headings clarifying '没压缩' and '官方示例' (L127, L131), Docker requirement phrasing (L158), paragraph split for corroboration (L206), FAQ paragraph split (L240-242), and appendix legacy-name note (L430). No section was removed or reordered; all structural invariants from rev3 remain intact.",
+    "Title and first screen: front-matter title (L3) is a reader-action conclusion in Chinese with no English-term pile (OCI/Xet/digest/chunk/hf containers absent); first screen (L26-34) answers both audiences in short plain sentences — pullers: can pull as-is without changing client, default layer download saves nothing, only chunk cache + previously cached content may reduce download, next step check digest locks (L28); publishers: repeated rebuilds worth trying, only changed parts uploaded, storage billed on uncompressed size, next step list recent releases (L30-32); non-applicable condition: one-off single-version small images should not migrate, digest-locked deploy/signing must decide re-sign vs preserve (L34). Cover (L36-38) sits after the answers, does not block conclusions.",
+    "Reading path for both audiences: intro (L65) routes pullers to sections 1-2, publishers to 3-4, mechanism to 5, experiments to appendix, matching the five H2s at L69 (pullers/client), L99 (pullers/digest), L127 (publishers/upload savings), L152 (publishers/migration), L174 (mechanism); digests are discussed only in deployment/signing and mechanism contexts, with full manifest/diff_id field rewrite and source details in the appendix (L196-206, L430-470).",
+    "Heading and paragraph pyramid: every H2/H3 (L69,77,81,99,107,115,127,131,139,152,156,166,174,196,210,216,236,252) is declarative conclusion/action, none is a question or numbered-myth wrapper; each section opens with its claim then evidence (e.g., L83 default whole-layer pull, L87 PR #18 cold-start numbers, L133-137 official 2GB/100MB hypothetical example, L141-144 pytorch.org default-path-only data); necessary conditions sit beside conclusions (e.g., L34 non-applicable, L137 billing timing, L141 preserve path not covered, L158 containerd requirement).",
+    "Main-body tables removed/converted: zero tables before appendix L252; download comparison is a 3-item bullet list at L91-93, upload comparison at L143-144, and the appendix's two source/variant tables are wrapped in .table-scroll (L432-449, L455-470) for mobile horizontal scrolling. Core diagrams retained: 2 mermaid diagrams (L178-194) plus cover (L36); accessible citations retained: 16 references in first-appearance order [1..16] (84 superscript links, anchors ref-1..ref-16 L488-503), 5 internal links (L97, L125, L172, L208, L258), exactly 3 FAQ (L238, L244, L248), no bracketed review-checklist tags or extraneous links found.",
+    "Main body ends with actionable checklist before FAQ/appendix: H2 L216-234 has separate numbered action lists for '只拉镜像的人' (L220-225) and '经常发大镜像的人' (L227-232) plus shared caution (L234), covering whether to change/re-sign/migrate, prerequisites, and GC/preserve caveats; FAQ (L236-250) and appendix (L252-485) are post-positioned materials.",
+    "Changed-region boundary checks: L131 heading now marks the 2 GB/100 MB figure as '官方示例里', matching L137 '假设的例子'; L67 now correctly names four evidence sources including '一个模拟实验'; L85 references the old cache variable only by pointer, and L430 names HF_IMAGE_CHUNK_CACHE_BYTES solely as PR #34's historical name with fixed-commit HF_CONTAINER_CHUNK_CACHE_BYTES verified in xet.rs:82-92; L240-242 FAQ split preserves the cited changelog/pytorch.org facts. No new structural or evidence-boundary regression detected.",
+    "Non-blocking notes (unchanged from rev3, not must-fix): L176's first sentence is a framing transition rather than the section's claim (claim follows immediately in the same paragraph), and L200 retains a two-sentence digest vs diff_id distinction in the main body while full detail stays in the appendix. Delta also adds mobile CSS hiding .sidebar-toggle (L49) and bottom padding (L48), which belong to visual/rendering review rather than structure-pyramid."
+  ],
+  "gate": "structure-pyramid",
+  "internalLinkRecords": [
+    "/2023/08/29/stable-diffusion-webui/ (L97)",
+    "/2026/07/05/homelab-gitops-journey/ (L125)",
+    "/2026/06/27/gh-aw-overview/ (L172)",
+    "/2017/05/11/analysis-1/ (L208)",
+    "/2026/02/08/dotfiles/ (L258)"
+  ],
+  "mustFix": [],
+  "reviewedSha256": "22499b5beb99e2321f9e0865844f7525c8c0a118fe2b18ea897f509175a40f7d",
+  "verdict": "PASS",
+  "visualEvidence": [
+    "Cover placed after first-screen answers at L36-38, does not block conclusions",
+    "Two mermaid mechanism diagrams retained at L178-194 (图1 push, 图2 pull)",
+    "Main body has no tables; appendix tables wrapped in .table-scroll at L432-449 and L455-470",
+    "Delta adds mobile CSS .sidebar-toggle{display:none!important} at L49 and .post-body padding-bottom at L48 (visual gate may verify)"
+  ]
+}

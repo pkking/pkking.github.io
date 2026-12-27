@@ -1,0 +1,22 @@
+{
+  "affectedGates": [],
+  "buildEvidence": "cleanExitCode=0; generateExitCode=0; generateStdoutTail shows \"INFO Generated: 2026/12/21/hf-xet-oci-image-digest/index.html\" and \"146 files generated in 952 ms\"; generateStderrTail only the benign relative_link caching WARN; artifactCheck PAGE_OK, MERMAID_BLOCKS=2, COVER_LINKED=3, expected title. Judge re-verified independently: public/2026/12/21/hf-xet-oci-image-digest/index.html (109.2K) and cover.webp (50.8K) exist, title matches, 2 mermaid blocks, 3 cover.webp refs, 6 table-scroll wrappers, 0 unresolved {{...}} placeholders; public/2026/06/27/gh-aw-overview/index.html exists (68K, canonical https://pkking.github.io/2026/06/27/gh-aw-overview/).",
+  "gatesSummary": [
+    "technical-evidence: PASS — all fixed-commit file:line claims, E2/E3/E4/E5/E6 rerun/reproduced, public data and docs verified against primary sources; no must-fix",
+    "structure-pyramid: PASS — all 10 brief criteria verified (two-audience first screen before cover, quick-ref table, three non-overlapping conclusion groups, conclusion headings, claim-first sections, action checklist ending, appendix sink, 16 refs in first-appearance order, 5 internal links)",
+    "visual: PASS — cover does not block conclusions, 2 mermaid SVGs render legibly on desktop/mobile, 4 body tables + 2 flowcharts, captions state basis/evidence class, no page-level mobile overflow, tables readable/scrollable; no must-fix",
+    "citation: PASS — 16/16 URLs HTTP 200 no redirect, bodies support attributed sentences, fixed-commit provenance verified, E5 reproduced anonymously, forbidden claims absent, 5 internal links resolve; no must-fix",
+    "readability: PASS — conclusion-first, short paragraphs, informative headings, terms glossed, no AI boilerplate or fabricated first-person, exactly 3 FAQ, 值不值得/怎么开始/哪个坑要绕 findable for both audiences; no must-fix"
+  ],
+  "rationale": "Frozen SHA-256 verified (6a30a3f6178871fad190a337234656a92fa2af70304ecef5d593171e34d3c48d) before review; all five independent reviewers bind the same SHA and return PASS with empty mustFix. Rev3 delta vs rev2 is non-regressive (plain-language glosses, CSS/table-scroll wrappers, variant matrix 7→4 columns with identical data, de-jargoned cross-refs, de-meta'd principle H2, 3-item checklist + 3 FAQ). Build succeeded (exit 0, 146 files, expected page artifact, 2 mermaid blocks, cover linked, no unresolved placeholders). Evidence is sufficient and internally consistent: E0/E6 fixed-commit line checks, E2/E3 byte-identical local reruns, E4 labeled simulation, E5 anonymous read-only reproduction (40/40 and 37/37 digest==diff_id), 16 primary URLs and 5 internal links verified. All advisory notes are non-blocking and do not affect any gate criterion.",
+  "requiredFixes": [],
+  "reviewedSha256": "6a30a3f6178871fad190a337234656a92fa2af70304ecef5d593171e34d3c48d",
+  "unresolvedRisks": [
+    "Non-blocking (pre-existing): official-docs markdown line locators L80/L93/L211/L222/L224-227 in E6 table and variant matrix are +3 off current hub-docs containers.md (actual L83/L96/L214/L225/L227-230); quoted content is accurate and fixed-commit line refs all pass.",
+    "Non-blocking: line 507 '本机没有这些工具' is loosely phrased (docker/helm/containerd exist locally); the intended and separately stated point (no client-compat test run, official statement only) is accurate.",
+    "Non-blocking readability soft items: L225-237 is the densest prose stretch (~944 chars across short paragraphs); action item 8 (L266) still carries appendix codes E2/E3/E5; a few terms (cosign at first mention, rate limit, graphdriver, mediaType, block) are glossed later rather than at first use; FAQ 1 answer could open with a direct '不是共同运营'.",
+    "Non-blocking visual observations: article mobile CSS selectors are neutralized by NexT's runtime .table-container wrapper, so the quick-ref table relies on natural wrapping (readable, no clipping, heavy wraps); theme .sidebar-toggle overlaps bottom-left text on mobile (site-wide chrome).",
+    "Non-blocking citation note: the readability reviewer inferred the gh-aw internal link would 404 from front-matter date 2026-06-28, but the generated artifact public/2026/06/27/gh-aw-overview/index.html exists (matching brief-mandated path and live 200); anonymous write-token probe returns 401 with body code DENIED rather than insufficient_scope wording; no URL is cited for the probe."
+  ],
+  "verdict": "PASS"
+}

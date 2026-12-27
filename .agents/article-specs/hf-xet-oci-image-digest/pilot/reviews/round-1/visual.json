@@ -1,0 +1,52 @@
+{
+  "evidenceSummary": "SHA-256 校验通过（6e83ca97…6686），未改动仓库任何文件。以只读静态服务器 + headless Chrome 在 1280x800 与 390x844 渲染并测量：mermaid 3 块全部渲染为 SVG（无报错），cover.webp 桌面/移动均加载成功（1200x630 WebP，HTTP 200），正文 8 个内联视觉（3 mermaid + 5 表格）覆盖全部核心论证，所有图注/alt 均写明依据并区分示意/实测/一手来源，mermaid 节点标点均已双引号包裹，图片仅用相对路径且无坏链，页面级无横向溢出（desktop docScroll.w=1280，mobile docScroll.w=390，等于视口）。但存在硬性阻断：hexo generate 产出的是 public/2026/12/20/hf-xet-oci-image-digest/，合同与门禁要求的 public/2026/12/21/hf-xet-oci-image-digest/index.html 不存在（HTTP 404，artifactCheck 报 PAGE_MISSING / ok:false，pilot/phase2.js:14,58 要求 12/21）。移动端 390px 下 mermaid 缩放后有效字号 3.3px（图1）/3.32px（图2）/6.37px（图3），完全不可读，且无横向滚动或缩放兜底；图1 subgraph 标题“路径 A：docker push / 经典 OCI 客户端”第二行被截断重叠；表4 在移动端 1038px 宽塞进 350px 容器需横滚。另需注意 mermaid 仅依赖 cdnjs 11.10.1 无本地兜底，CDN 不可达时 3 张图会退化为原始代码文本。结论：视觉/生成页门禁 FAIL。",
+  "findings": [
+    "[FATAL 生成页缺失] 门禁与 pilot 合同要求的页面 public/2026/12/21/hf-xet-oci-image-digest/index.html 不存在；hexo generate 实际产出在 public/2026/12/20/hf-xet-oci-image-digest/（generateStdoutTail 第 8 行 'INFO Generated: 2026/12/20/hf-xet-oci-image-digest/index.html'）。实测 curl http://127.0.0.1:4179/2026/12/21/hf-xet-oci-image-digest/index.html -> 404，而 /2026/12/20/... -> 200。产物页面里 published_time=2026-12-20T23:30:00.000Z、datePublished datetime=2026-12-21T07:30:00+08:00，与 front matter date: 2026-12-21 23:30:00 +0800 存在时区偏移；pilot/phase2.js:14 硬编码 PAGE_REL='public/2026/12/21/'+slug+'/index.html'，因此 artifactCheck 全项为空（PAGE_MISSING / MERMAID_BLOCKS= / COVER_LINKED= / TITLE=，ok:false）。",
+    "[MOBILE 不可读] 390x844 视口下 mermaid 被等比缩到 350px 宽：图1 cssW=350 cssH=175 viewBoxW=1696 scale=0.206 effectiveFontPx=3.3；图2 cssW=350 cssH=56 viewBoxW=1689 scale=0.207 effectiveFontPx=3.32；图3 cssW=350 cssH=867 viewBoxW=879.5 scale=0.398 effectiveFontPx=6.37。截图 crop-mobile-m1.png / crop-mobile-m2.png（放大 3 倍仍为糊字）确认 图1、图2 文字完全不可辨认，图3 仅勉强可读。mermaid 容器无横向滚动/最小宽度/缩放兜底。",
+    "[图1 标签重叠裁剪] 桌面 1280 渲染截图 crop-desktop-m1-2x.png 显示 subgraph 标题 '路径 A：docker push / 经典 OCI 客户端' 换行后第二行 '典 OCI 客户端' 被节点框/子图边框截断遮挡；左侧 '路径 B：hf containers push 默认' 正常。属于 mermaid 布局重叠缺陷。",
+    "[移动端表格需横滚] 表4（变体矩阵，6 列）移动端渲染宽度 1038px、容器 350px（overflow-x:auto），首屏仅见约 2.5 列且第 3 列列头被截成 'confi…'（crop-mobile-t4.png）；表1 439px/350px 第 4 列被挤出可视区（crop-mobile-t1.png）；表2 385px、表3 399px 也略超 350px。桌面端表1/表2 渲染正常（crop-desktop-t1.png / crop-desktop-t4.png）。",
+    "[通过项] mermaid 实际渲染为 SVG：document.querySelectorAll('.mermaid svg').length=3，无 mermaid 报错，svgSizes 桌面 [828x413, 828x132, 828x2052]、移动 [350x175, 350x56, 350x867]；封面图 cover.webp 加载成功（naturalWidth=1200 naturalHeight=630，WebP 1200x630，HTTP 200 52020 B），桌面/移动均可见；页面级无横向溢出（desktop docScroll.w=1280、mobile docScroll.w=390，均等于视口宽）；正文 3 个 mermaid + 5 个 markdown 表格 = 8 个内容视觉，满足 article-spec.yml visual_plan.min_content_visuals=4（按 blog-writer §5.2 的 'mermaid/表格直接嵌入正文' 口径；资源目录仅 cover.webp 一个位图，符合 '文本结构化 > AI 位图' 优先级，不构成缺失）；封面 alt 与 图1/图2/图3 图注、表1-表5 表注均写明依据并区分示意/实测/一手来源/代码推断；mermaid 所有带标点节点文本均用双引号包裹；图片仅用相对路径 cover.webp 且无坏链；每个核心论证（digest 与 chunk 解耦→图1+表1、manifest 字段改写→图2、push/pull 代价→表2+表3、保留判据→图3+表5、变体矩阵→表4）均有机制图或对比表直接支撑。",
+    "[风险] mermaid 依赖外部 CDN（页面 next-config: https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js，integrity sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk=），public/ 下无本地 mermaid 库；本次 CDN 可达（HTTP 200）故渲染成功，但离线/被墙时 3 张图会退化为原始代码块。"
+  ],
+  "gate": "visual",
+  "internalLinkRecords": [
+    "/2017/05/11/analysis-1/ | 未在本次 visual 门禁范围核查（仅记录存在）",
+    "/2023/08/29/stable-diffusion-webui/ | 同上",
+    "/2026/07/05/homelab-gitops-journey/ | 同上",
+    "/2026/02/08/dotfiles/ | 同上",
+    "/2026/06/28/gh-aw-overview/ | 同上"
+  ],
+  "linkRecords": [
+    "http://127.0.0.1:4179/2026/12/21/hf-xet-oci-image-digest/index.html | 同左 | 404 | 2026-12-21 | 门禁要求的生成页 | NO（PAGE_MISSING）",
+    "http://127.0.0.1:4179/2026/12/20/hf-xet-oci-image-digest/index.html | 同左 | 200 | 2026-12-21 | 实际生成页（permalink 偏移一天） | YES（但非合同路径）",
+    "http://127.0.0.1:4179/2026/12/20/hf-xet-oci-image-digest/cover.webp | 同左 | 200 | 2026-12-21 | 封面图资源 | YES（image/webp 52020 B, 1200x630）",
+    "https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js | 同左 | 200 | 2026-12-21 | 3 张 mermaid 图渲染依赖 | YES（1.70s，本次可达）"
+  ],
+  "mustFix": [
+    "修复生成页路径：当前 front matter `date: 2026-12-21 23:30:00 +0800` 在 hexo generate 下产出 `public/2026/12/20/hf-xet-oci-image-digest/`，导致合同要求的 `public/2026/12/21/hf-xet-oci-image-digest/index.html` 缺失（artifactCheck=PAGE_MISSING, ok:false）。调整 date（或修复 date/timezone 解析）后重跑 `hexo clean && hexo generate`，确认该路径存在且 artifactCheck 返回 PAGE_OK / MERMAID_BLOCKS=3 / COVER_LINKED>=1 / TITLE 非空。",
+    "修复移动端 mermaid 可读性：390px 视口下 effectiveFontPx 仅 3.3px（图1）、3.32px（图2）、6.37px（图3），文字不可辨认。为 mermaid 容器加横向滚动或最小宽度（如 .mermaid svg{min-width:720px} + 父容器 overflow-x:auto），或拆短节点文案 / 图2 改 TB 布局，使 390px 下 effectiveFontPx >= 11px。",
+    "修复图1 subgraph 标题裁剪：'路径 A：docker push / 经典 OCI 客户端' 换行后第二行被节点/边框截断重叠。缩短该 subgraph 标题（如 '路径 A：docker push'）或在 mermaid 配置中开启 subGraphTitleMargin / 换行控制后重新渲染确认无重叠。",
+    "修复表4 移动端可读性：6 列变体矩阵在 350px 容器里宽 1038px，需横向滚动且列头被截断（表1 439px 也挤出第 4 列）。建议精简列数（把'index digest'/'依据'合并进说明）、或改为纵向卡片/分行表，或至少在移动端给出可滚动提示。"
+  ],
+  "reviewedSha256": "6e83ca978a38ea923bce09d02a937287d7be4380d8adfe332abd11ad93eb6686",
+  "verdict": "FAIL",
+  "visualEvidence": [
+    "CMD `sha256sum source/_posts/hf-xet-oci-image-digest.md` -> 6e83ca978a38ea923bce09d02a937287d7be4380d8adfe332abd11ad93eb6686（匹配冻结值）",
+    "CMD `find public -path '*hf-xet*' -maxdepth 5` -> public/2026/12/20/hf-xet-oci-image-digest/index.html + cover.webp；public/2026/12/21 不存在",
+    "CMD `python3 -m http.server 4179 --directory public` + curl -> /2026/12/20/.../index.html 200；/2026/12/20/.../cover.webp 200 image/webp 52020B；/2026/12/21/.../index.html 404",
+    "CMD headless Chrome CDP (chromium-1248/chrome-linux64/chrome, --headless=new) 1280x800 与 390x844 渲染 + DOM 探针",
+    "OBS mermaid: .mermaid svg=3, mermaidErrors=[], svgSizes desktop=[828x413,828x132,828x2052] mobile=[350x175,350x56,350x867]",
+    "OBS 字体测量: desktop effectiveFontPx=[7.81,7.84,15.06]; mobile effectiveFontPx=[3.30,3.32,6.37]（viewBoxW 1696/1689/879.5 缩至 350px）",
+    "OBS 溢出: desktop docScroll.w=1280==viewport; mobile docScroll.w=390==viewport（无页面级横向溢出）",
+    "OBS 表格: 表4 宽 1038px/容器 350px（overflow-x:auto，列头被截）；表1 439px/350px；表2 385px；表3 399px；桌面表1/表2 均 828px 正常",
+    "OBS 图片: cover.webp currentSrc=/2026/12/20/hf-xet-oci-image-digest/cover.webp naturalWidth=1200 naturalHeight=630 complete=true（桌面与移动均加载）",
+    "OBS 图注: 8 条 em 图/表注全部含依据 + 示意/实测/一手来源/代码推断标注；cover alt 含『示意图，依据 helper/src/oci.rs 的 to_tar 与 helper/src/push.rs 的分叉，非实测』",
+    "OBS mermaid 语法: 3 个 mermaid 块所有带标点节点标签均用双引号包裹（正则扫描无未加引号节点）",
+    "OBS 资源引用: 正文仅 1 处图片引用 `![](cover.webp)` 相对路径；public/js/third-party/tags/mermaid.js 走 CONFIG.mermaid.js = cdnjs mermaid@11.10.1，无本地库",
+    "SHOT /tmp/review-visual-r1/desktop.png, /tmp/review-visual-r1/desktop-full.png (1280x24592)",
+    "SHOT /tmp/review-visual-r1/mobile.png, /tmp/review-visual-r1/mobile-full.png (390x32969)",
+    "SHOT /tmp/review-visual-r1/crop-desktop-m1-2x.png（图1 subgraph 标题裁剪）, crop-desktop-m2.png（图2）, crop-desktop-m3a.png/crop-desktop-m3b.png（图3）, crop-desktop-t1.png, crop-desktop-t4.png, crop-desktop-cover.png",
+    "SHOT /tmp/review-visual-r1/crop-mobile-m1.png, crop-mobile-m2.png, crop-mobile-m3.png, crop-mobile-t1.png, crop-mobile-t4.png, crop-mobile-cover.png",
+    "CMD `git status --porcelain` 前后一致，未修改任何仓库文件；临时文件全部位于 /tmp/review-visual-r1/"
+  ]
+}

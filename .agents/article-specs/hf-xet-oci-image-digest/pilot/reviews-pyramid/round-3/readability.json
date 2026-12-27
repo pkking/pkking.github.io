@@ -1,0 +1,32 @@
+{
+  "evidenceSummary": "冻结 SHA-256 审阅前后均为 6a30a3f6178871fad190a337234656a92fa2af70304ecef5d593171e34d3c48d（source/_posts/hf-xet-oci-image-digest.md）。本次只读审阅：完整读取 549 行稿件、pyramid-brief.md、AGENTS.md、.agents/ARCHITECTURE.md；核对 article-spec.yml 的 readability/tone/FAQ/内链段、measurement_plan.md 与 research_report.md 的 E2-E6/P 复跑记录；临时目录仅 /tmp/review-readability-r3，未修改任何仓库文件。可读性门 PASS：首屏 L26/L28 两类读者结论在封面 L30 之前，L34-41 速查表给出谁/场景/收益代价/下一步；正文约 65 个散文段落，中位约 118 字符、最长约 287 字符，无 700-1000 字符文字墙，正文视觉停顿为封面+4 表+2 mermaid；正文 H2/H3 均先给主张且标题结论化；违禁 AI 句式与第一人称「我」均为 0；术语随手解释（OCI/chunk/chunk cache/digest/GC/attestation/referrers/SBOM/CDC/tar/LZ4 等）；恰好 3 个 FAQ；行动清单后接 FAQ 与附录，后置结构清楚；使用者/制作者均能快速找到值不值得、怎么开始、哪个坑要绕；本地复跑/公开数据/模拟/代码推断的区分与 measurement_plan 复跑值一致，无编造经历。软项：L225-L237 约 944 字符连续散文偏密；L267「两边都记住」、L78「别指望」略指令式；L266 主文行动项带 E2/E3/E5 附录代号；cosign/rate limit/graphdriver/mediaType/block 等少数术语首次出现未即时解释；FAQ 第一问 L273-274 可补一句直答「不是共同运营」。跨门（非可读性门判据，但发布前须处理）：L199 内链 /2026/06/27/gh-aw-overview/ 按目标文 date 2026-06-28 与 _config.yml permalink 规则会 404；pyramid-brief 与 article-spec L622/L678 仍固定写 06/27，需法官/任务方决定改 brief 或改链接。其余 4 条内链目标日期与链接一致。",
+  "findings": [
+    "PASS — 冻结 SHA 校验：审阅前后执行 sha256sum source/_posts/hf-xet-oci-image-digest.md 均得到 6a30a3f6178871fad190a337234656a92fa2af70304ecef5d593171e34d3c48d；工作树无本次审阅写入。已读全文 549 行、pyramid-brief.md、AGENTS.md、.agents/ARCHITECTURE.md，以及 article-spec.yml 的 tone/FAQ/可读性门/内链段与 measurement_plan.md、research_report.md 的 E2-E6/P 复跑记录段。",
+    "PASS — 首屏两类读者结论清晰：L26 使用者结论（标准 OCI registry、现有客户端可直接拉、pull 快慢看冷热缓存与客户端、默认整层下载、开 chunk cache 才可能补变化块、按 digest 固定/签名先决定重签还是保 digest）与 L28 制作者结论（省未压缩层 chunk 上传、存储按未压缩大小计费、值不值得看发布频率/层复用、算清 pull 与 CI/签名成本）均在封面 L30 之前；封面后紧跟 L34-41 速查表（谁/什么场景/收益与代价/下一步），符合 pyramid-brief 首屏要求。",
+    "PASS — 结论先行与信息型标题：H2 L66→首句 L68、L102→L104、L134→L136、L173→L175、L203→L205、L255→L257、L269→L271、L282→L284 均先给主张；H3 L70→L72、L80→L82、L108→L110、L124→L126、L140→L142、L148→L150、L179→L181、L191→L193、L225→L227、L239→L241、L247→L249 首段即给结论（如 L82 默认整层下载、L104 默认 push 会换 digest、L126 代价是放弃压缩层去重、L241 传得少不等于下载快）。H1 L3 与各 H2/H3 均为结论式标题；仅 FAQ 保留 3 个问句（L273-280），符合 brief 允许的代表性 FAQ。",
+    "PASS — 段落短小、无文字墙：正文 L26-L280（不含表格/代码/图注/清单/HTML）约 65 个散文段落，中位约 118 字符、最长约 287 字符（L273 问句+答句合并计），无一段超过 300 字符；约 2/3 段落 ≤4 句，5-8 句的段落也都是极短句（如 L100 221 字符、L185 128 字符）。视觉停顿充足：封面 L30、正文 4 张表（L34-41、L86-92、L116-122、L154-161）、2 张 mermaid（L207-223）。",
+    "PASS（软项）— 最长连续散文区为 L225-L237 约 944 字符（6 个短段落，含 L233 箭头传导链），未超过 1000 字符阈值，但属于正文机制解释最密的一段；建议在 L233 附近加一个极小 bullet 列表或小表作为停顿，方便 ADHD 扫读。",
+    "PASS — 术语随用随解释：OCI（L26）、chunk（L28）、chunk cache（L26）、digest（L26）、--preserve-digests（L37）、GC（L37）、containerd image store（L39）、经典 registry（L64）、OCI registry/manifest/layer blob（L72-L74）、referrers/SBOM（L76）、attestation（L110）、cosign（L112）、CDC（L142）、tar（L150/L227）、LZ4（L245）、index（L233）均有平实解释，无连续未解释行话堆叠。软项：cosign 在 L37/L70 已出现、L112 才解释；rate limit 在 L177 出现、L185 才解释；graphdriver（L183）、mediaType（L74）、block（L142）、nightly（L84）、runc（L253）、canonicalization（附录）可各补半句，不影响理解。",
+    "PASS — 无 AI 腔、无编造第一人称：对 不是…而是、最真实的、很多时候、总而言之、毫无疑问、本文将探讨、近年来、随着技术发展、众所周知、显而易见、值得注意的是、未来可能等做全文正则扫描，0 命中；全文无「我」字（grep 0 命中），仅用「本文/本地复跑/本次环境」等可核查陈述。本地复跑数字与 measurement_plan.md L161/L215/L257/L308/L309 一致（310784 B、f37e980a→80387010、210/212/209、98.6%/99.1%、667 B/c7fd8911、6329 B/d88581b6、46292 B/ed4090fb、40/40 与 37/37），未发现编造经历或模拟耗时。",
+    "PASS — 无审稿式证据标签堆、无 FAQ 堆：全文无 [本地实测]/[代码推断]/[只读探测] 等方括号标签；证据来源用自然句说明（L64 来源说明、L76 官方声明声明、L128 官方声明/无公开实测、L235 代码推断声明、L237 只读边界），符合 brief 对四类证据自然说明的要求。FAQ 恰为 3 个（L273-280），位于行动清单 L255-267 之后；附录 L282 起、参考资料最后，后置材料边界清楚。",
+    "PASS（软项）— 无说教口吻问题：整体为同行推演语气（如 L78「别指望比经典 registry 快」、L241「传得少不等于下载快」）；个别祈使句略像提醒（L267「**两边都记住：**」、L72「不要把 huggingface.co 当成 registry 地址」、L266「不要把 `--preserve-digests` 当默认开关」），属可接受的实用建议，非居高临下。",
+    "PASS — 两类读者可快速找到 值不值得/怎么开始/哪个坑要绕：使用者 — 值不值得 L26/L36-37/L82-100、怎么开始 L37/L259-262、坑 L104-130（digest 变、重签 vs preserve、GC 留 tag、missing locally、冷 cache 更慢、vLLM 多下 3.4 GB）；制作者 — 值不值得 L28/L38-39/L136-171、怎么开始 L201/L263-267、坑 L181-201（containerd image store、NAME_UNKNOWN、100 GB/4 MiB、rate limit、CI 直推仍在 adding steps）。",
+    "跨门缺陷（非可读性门判据，记录供法官/引用门处理）：L199 内链 `/2026/06/27/gh-aw-overview/` 与 source/_posts/gh-aw-overview.md 第 3 行 date `2026-06-28 10:00:00 +0800` 及 _config.yml L18 `permalink: :year/:month/:day/:title/` 不符，按现站规则会 404；但 pyramid-brief 第 10 条与 article-spec.yml L622/L678 也固定写成 06/27，正文是遵从 brief。其余 4 条内链（L78 /2023/08/29/stable-diffusion-webui/、L132 /2026/07/05/homelab-gitops-journey/、L189 /2026/02/08/dotfiles/、L253 /2017/05/11/analysis-1/）目标文章日期与链接一致。",
+    "软项（非阻塞）— FAQ 第一问 L273-274「cr.hf.co 是 PyTorch、vLLM 和 Hugging Face 共同运营的仓库吗？」回答未像后两问那样以「不是」直答（L276 以「不是。」开头、L279 以「不一定。」开头），需读者从 changelog/三方声明自行归纳；建议首句加「不是共同运营」或「是 Hugging Face 的容器仓库服务」以保持结论先行。"
+  ],
+  "gate": "readability",
+  "internalLinkRecords": [
+    "L78 /2023/08/29/stable-diffusion-webui/ — target date 2023-08-29 OK",
+    "L132 /2026/07/05/homelab-gitops-journey/ — target date 2026-07-05 OK",
+    "L189 /2026/02/08/dotfiles/ — target date 2026-02-08 OK",
+    "L199 /2026/06/27/gh-aw-overview/ — MISMATCH: target post date 2026-06-28, expected /2026/06/28/gh-aw-overview/; brief/article-spec both currently specify 06/27",
+    "L253 /2017/05/11/analysis-1/ — target date 2017-05-11 OK"
+  ],
+  "linkRecords": [
+    "cross-gate link defect: source/_posts/hf-xet-oci-image-digest.md:199 -> /2026/06/27/gh-aw-overview/ (target source/_posts/gh-aw-overview.md date 2026-06-28; _config.yml permalink :year/:month/:day/:title/)",
+    "pyramid-brief.md and article-spec.yml L622/L678 also pin /2026/06/27/gh-aw-overview/ — brief/owner decision needed"
+  ],
+  "mustFix": [],
+  "reviewedSha256": "6a30a3f6178871fad190a337234656a92fa2af70304ecef5d593171e34d3c48d",
+  "verdict": "PASS"
+}
