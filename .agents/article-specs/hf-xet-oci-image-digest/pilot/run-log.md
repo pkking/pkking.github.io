@@ -69,3 +69,18 @@
 - 改动：参考站内既有文章（homelab-gitops-journey、gh-aw-overview）的叙事风格重写正文；减少碎片化短句、括号标签和宽表格，保留核心判断、6 个 H2、16 条来源、5 条内链、固定提交代码证据、实测/模拟/代码推断边界；引用按新首次出现顺序重排 1-16 并保持右上角上标。
 - 旧版存 `pilot/revisions/rev5.md`，重写版存 `pilot/revisions/rev6.md`；重写前占位稿存 `pilot/revisions/rev6-pre-expand.md`。
 - 验证：`TZ=UTC npx hexo clean && TZ=UTC npx hexo generate` 退出码 0；75 个 `<sup>` 引用，首次出现顺序 1..16，无嵌套锚点；未修改任何 skill。
+
+
+## Phase 3：按用户补充的 Pyramid 重写（两类镜像用户）
+
+- Workflow：`hf-xet-oci-pyramid-rewrite`，run ID `79707809-cc3a-4855-a731-1bab0ce9d837`。
+- 脚本：`pilot/phase3-pyramid.js`；简报：`pilot/pyramid-brief.md`；草稿：`pilot/pyramid-draft.md`；引用展开：`pilot/expand_refs.py`。
+- 主笔：单一持久 handle `main-writer-pyramid`。上一轮 Phase 2 的 handle 作用域随已完成 run `4dbba076-fb4d-48ee-a316-2c0954a1bae9` 结束，无法跨 run 恢复，故由该单一主笔完整负责本次重写与全部返修。
+- 用户补充验收：首屏两类读者（使用者/制作者）各一句结论 + 谁/场景/收益代价/下一步速查表；按两类读者问题展开，原理只解释收益为何成立/不成立；digest 只在影响部署/签名时讲；manifest/diff_id 与源码细节下沉附录；不把模拟/公开数据当自己的实测；不把传得少等同一定更快。
+- 轮次与判决：
+  - 轮 1：SHA `dfc7e85055d5ea437d921b437b93929d5fab0dcd3436152e9323f8e9ebf16ba8`，build PASS；technical-evidence PASS、structure-pyramid PASS、visual FAIL、citation PASS、readability FAIL；法官 FAIL。
+  - 轮 2：SHA `8213ae24d5ad0b665ad5e5f84b249a2cf7eb75fb03f4e3fffa234457a204b153`，build PASS；technical-evidence PASS、structure-pyramid PASS、visual FAIL、citation PASS、readability FAIL；法官 FAIL。
+  - 轮 3：SHA `6a30a3f6178871fad190a337234656a92fa2af70304ecef5d593171e34d3c48d`，build PASS；五门全部 PASS；法官 PASS。
+- 审稿记录：`pilot/reviews-pyramid/round-1..3/`、`pilot/reviews-pyramid/workflow-result.json`。
+- 构建：`TZ=UTC npx hexo clean && TZ=UTC npx hexo generate` 退出码 0，146 文件；`public/2026/12/21/hf-xet-oci-image-digest/index.html` 存在；标题 `cr.hf.co OCI 镜像：hf containers 省上传，pull 看缓存，digest 会变`；封面保留；2 张 mermaid 在浏览器渲染为 SVG。
+- 备注：本次只更新 PR #56，不合入、不部署、不新建定期任务。

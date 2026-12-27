@@ -1,8 +1,8 @@
 schema_version: 1
 slug: "hf-xet-oci-image-digest"
-title: "只改了一小块 chunk，digest 为什么还是全变？——Xet 后端 OCI 镜像的 digest 机制与「保不保 digest」判据"
+title: "cr.hf.co OCI 镜像：hf containers 省上传，pull 看缓存，digest 会变"
 created_at: "2026-12-21"
-updated_at: "2026-12-21"
+updated_at: "2026-12-26"
 
 original_prompt: >
   以 Hugging Face 的 Xet 后端 OCI 镜像仓库 cr.hf.co 与 hf containers 客户端为对象，写一篇中文技术博客，
@@ -752,3 +752,7 @@ revision_log:
   - date: "2026-12-21"
     change: "第 3 轮 Devil's Advocate 驳回后的修订：纠正 layer digest 与 manifest digest 的张冠李戴（layer blob digest v0=0c5d8972…、manifest v0=f37e980a…、diff_id v0=1b949938…、config v0=1ff4760f…），在 E2 记录与变体矩阵补记 layer digest 实测值；§5 实验 1 拆句写清 dest 是 .oci 文件 + 产出是 tar 包 + 须 tar -xf；§5 实验 3 翻出 tag 404 改用记录 digest 兜底；gate 1 与 pass_criteria 增加四类 digest 不得互代查封项"
     reason: "逐条落实 advocate_critique.md（第 3 轮）§7：①硬项——把 article-spec 的 hard_cases/§1 证据、measurement_plan §5 引用清单中误标为 layer digest 的 sha256:f37e980a… 改回 manifest digest，layer blob digest 改为实测值 sha256:0c5d8972…（v0，blob 493 B），并在 measurement_plan E2 记录与 §3 变体矩阵 V0/V2/V3 补记 layer digest（v2=a7975ba8…、v3 仍 0c5d8972…）、diff_id（v2=4260cde3…）与 config/manifest 全值，注明 hash 随环境可不同、以复跑实读为准；实测复跑确认原文所列全部字节长度与计数（493/510 B、310784/311296 B、210/212 209 98.6%/99.1%、f37e980a→80387010）逐位一致；②软项——§5 实验 1 拆成「dest 指向 .oci 文件（不能是已存在目录）」+「产出是 tar 包，必须先 tar -xf 解包才能读 index.json」两句，code_policy 要求逐行翻译 tar -xf；③软项——§5 实验 3 大白话翻出「tag 被重指向导致 404 时改用记录在案 sha256:c7fd8911…（index）/sha256:d88581b6…（amd64 manifest）直接抓，判据仍是 N/N 与 mediaType 全等」；④连带——gate 1、citation_policy.forbidden_claims 与 pass_criteria 新增「四类 digest 不互代」条款；research_report.md §6.2 归 researcher 所有，本轮不改该文件，作废口径由 measurement_plan §0 第 7 条与 spec 封条约束主笔"
+
+  - date: "2026-12-26"
+    change: "按用户补充的 Pyramid 重写：首屏改为两类读者（拉取/部署使用者、构建/发布制作者）各一句结论 + 谁/场景/收益代价/下一步速查表；正文按使用者问题、制作者问题、原理与边界展开，标题结论化、首句主张先行、行动清单收尾；完整命令/源码/diff_id 细节下沉附录；标题与 description 同步更新"
+    reason: "用户更新验收：核心改为 cr.hf.co 能带来什么价值、什么情况下值得试；原理仅解释收益为何成立或不成立；digest 只在影响部署或签名时讲；继续五位独立只读审稿+法官+渲染预览；详见 pilot/pyramid-brief.md 与 pilot/reviews-pyramid/"

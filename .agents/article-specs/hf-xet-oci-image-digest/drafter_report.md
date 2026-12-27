@@ -1,7 +1,8 @@
 # Drafter Report — hf-xet-oci-image-digest
 
 > 角色：blog-drafter（单一主笔，正文与后续修订均由本角色负责）
-> 修订：2026-12-21 revision 6（用户反馈“文章还是难阅读，参考原博文行文风格”：重写为叙事型长段落风格，减少标签碎片/表格/代码密度，保留 6 个 H2、16 条来源、5 条内链与全部实测数字；引用按新首次出现顺序重新编号为上标）
+> 修订：2026-12-26 revision 7（用户补充 Pyramid 重写：面向拉取/部署使用者与构建/发布制作者；首屏两类结论 + 速查表；正文按两类读者问题与原理边界展开；标题结论化、行动清单收尾；命令/源码/diff_id 细节下沉附录。唯一主笔 handle 为新的持久 `main-writer-pyramid`；上一轮 workflow 的 handle 作用域随已完成 run 结束，无法跨 run 恢复，故由该单一主笔完整负责本次重写与 3 轮返修）
+> 上一版：revision 6（可读性叙事重写）
 > 上一版：revision 5（引用序号改为右上角上标并按首次出现顺序重排）
 > 上一版：revision 4（revision 3 仅 structure 门因契约 permalink 过期而 FAIL 后的同步修订；正文内容与 frozen revision 3 完全一致，SHA-256 不变）
 > 输入契约：`article-spec.yml`、`measurement_plan.md`、`research_report.md`、`advocate_critique.md`（DA APPROVED）
@@ -101,3 +102,13 @@
 - 触发：用户预览后反馈“文章还是比较难阅读，你参考下原博文的行文风格，好理解的多”。
 - 改动：参考站内既有文章（如 homelab-gitops-journey、gh-aw-overview）的叙事段落写法，把原来大量 1-3 句碎片、标签堆叠和宽表格改成连贯解释；保留同一核心判断、6 个 H2、16 条一手来源、5 条内链、固定提交代码证据与 E2/E3/E4/E5/E6 数据；正文引用重新按首次出现顺序 1-16 编号并保持右上角上标；视觉精简为封面 + 2 张 mermaid（全景图、判别树）+ 2 张表格（digest 概念、三条路径）。
 - 验证：`TZ=UTC npx hexo clean && TZ=UTC npx hexo generate` 退出码 0；75 个 `<sup>` 引用、首次出现顺序 1..16、无嵌套锚点；新 SHA-256 见 `pilot/run-log.md`。
+
+
+## 后续 Pyramid 重写（revision 7）
+
+- Workflow：`hf-xet-oci-pyramid-rewrite`，run ID `79707809-cc3a-4855-a731-1bab0ce9d837`。
+- 主笔：单一持久 handle `main-writer-pyramid`（原 Phase 2 handle 无法跨已完成 run 恢复，已说明）。
+- 修订：共 3 轮；轮 1/2 因 visual/readability FAIL 返修，轮 3 五门全部 PASS、法官 PASS。
+- 终稿 SHA-256：`6a30a3f6178871fad190a337234656a92fa2af70304ecef5d593171e34d3c48d`。
+- 构建：`TZ=UTC npx hexo clean && TZ=UTC npx hexo generate` 退出码 0，146 文件，页面存在；封面 `cover.webp` 保留，正文 2 张 mermaid（实际渲染为 SVG）。
+- 审稿记录：`pilot/reviews-pyramid/round-1..3/` 与 `pilot/reviews-pyramid/workflow-result.json`。

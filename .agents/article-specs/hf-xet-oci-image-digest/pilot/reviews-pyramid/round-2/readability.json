@@ -1,0 +1,25 @@
+{
+  "evidenceSummary": "Verified `sha256sum source/_posts/hf-xet-oci-image-digest.md` = 8213ae24d5ad0b665ad5e5f84b249a2cf7eb75fb03f4e3fffa234457a204b153 (matches frozen value; 533 lines). Read full manuscript (L1-534), AGENTS.md, .agents/ARCHITECTURE.md scope, pilot/pyramid-brief.md, and checked evidence-line references against manuscript body/appendix. Read-only: no repository files edited or created; no temp files needed. Findings: Pyramid first-screen structure (L26-28 conclusions for both audiences, cover L30 after conclusions, quick-lookup table L34-39) passes; main body max paragraph ~322 chars (L106), no walls >700 chars, 2 mermaid diagrams + 4 tables give pauses; headings are conclusion-style with no question headings; zero matches for banned AI phrases and zero fabricated first-person narrative; FAQ limited to 3 items (L261-272); all 5 internal links present and naturally embedded (L70, L124, L181, L191, L245) plus cover.webp unchanged. FAIL is driven by unexplained core jargon and residual meta/opaque labels in the main body: 经典 registry (L56/L70 + 8 more), OCI never glossed (L26/L60), 写路径 (L56/L276), diff_id used in figure 1 (L201) before its plain-language definition (L223), LZ4 (L81/L237), resolver (L177), opaque appendix codes E2/E3/E5/E6 in body (L193/L227/L229/L258), choppy 7-fragment methodology paragraph at L56, and meta heading wording 放在最后 (L195).",
+  "findings": [
+    "SHA-256 校验通过：8213ae24d5ad0b665ad5e5f84b249a2cf7eb75fb03f4e3fffa234457a204b153（未发生偏差，继续审查）。仓库只读，未编辑任何文件。",
+    "首屏达标：L26「使用者结论」与 L28「制作者结论」各一句总判断，L30 封面图排在两类结论之后不挡结论，L34-39 一张「谁／场景／收益代价／下一步」速查表覆盖两类读者，符合 pyramid-brief 第 1 条。使用者能快速找到「能直接用、看缓存和客户端、先重签再保 digest」；制作者能快速找到「省未压缩层 chunk、存储按未压缩计费、看发布频率与 CI/签名成本」。",
+    "结论先行与短段达标：每个 H2/H3 首句先给主张（如 L60、L74、L96、L102、L128、L155、L197、L219、L233）；正文无 >700 字符段落，最长正文段 L106 约 322 字符、L163 约 312 字符，均为 5-6 个短句；L78-84、L108-114、L146-153 表格与 L199-213 mermaid 图提供足够结构停顿。附录段落（L347、L431）长度约 522/692 字符，但位于后置附录，可接受。",
+    "标题与文风达标：H1/H2/H3 全部为信息型结论（如 L58、L72、L94、L116、L126、L140、L165、L183、L247）；无问句标题、无「四个误区/三条边界」式包装；无 AI 套话（grep 未命中 不是…而是／最真实的／很多时候／总而言之／毫无疑问／本文将 等）；无「我」的第一人称经历叙述；语气整体为同行推演口吻（「别指望比经典 registry 快」「收益很薄」「这跟开关无关」）。",
+    "FAQ 与链接达标：仅 3 条 FAQ（L261-272），符合 brief；5 条站内内链自然嵌入正文（L70 stable-diffusion-webui、L124 homelab-gitops、L181 dotfiles、L191 gh-aw-overview、L245 analysis-1），未见无关链接堆砌；封面仍为 cover.webp（L30）。",
+    "术语问题（未过「术语现用现解」）：①「经典 registry」在 L56 首次出现、L70 首次正文出现，全文出现 11 次且从未用大白话定义（如「传统镜像仓库，如 Docker Hub／GHCR，用 docker push 推送、按压缩层存储」），而它是所有收益对比表的基线；② OCI 在标题、L26、L60 直接使用，L66 只解释了「OCI registry 是存放和分发镜像的服务」，从未解释 OCI 本身（容器镜像标准格式）；③ L56 的「写路径」是未解释的圈内简称，应为「推送/上传这类写操作」；④ 图 1（L201）已出现 diff_id，但其大白话定义直到 L223 才给出，读者先看图后会卡住；⑤ L81/L237 的 LZ4、L177 的「按 resolver 镜像解析请求计数」中 resolver 未解释。",
+    "审稿/元语言残留：L193、L227、L229、L258 在正文直接引用「附录 E2/E3」「E5」「附录 E6」「本地 E3」，这些 E 编号对正文读者不透明（如 L229「本地 E3 只改表示层」）；L56 整段 7 个碎句加 40 位 commit hash 横在首屏速查表与第一个 H2 之间，读起来像举证声明栏而非博客自然段落；L195 H2 标题开头「原理与边界放在最后」是文章结构元语言而非结论（后半句已是结论，删掉前半即可）。图注中的文件:行号（L32、L114、L207、L215）用于区分示意/实测，按 visual brief 可接受，不算证据标签堆砌。",
+    "次要观察（非阻塞）：同一证据在正文重复 3-4 次（vLLM 13.4 vs 10.0 GB 见 L81、L92、L237、L272；PR #18 冷拉数字见 L90、L233），属于金字塔式结论复述，ADHD 读者可接受，无需改动。"
+  ],
+  "gate": "readability",
+  "mustFix": [
+    "在 L56 或 L70 首次出现处给「经典 registry」一句大白话定义（如「传统镜像仓库，例如 Docker Hub／GHCR，按压缩层存储、用 docker push 推送」），后文可继续用简称。",
+    "在 L26/L60 首次出现 OCI 处补一句白话解释（容器镜像的行业标准格式），并在 L60 与 L66 之间保持「OCI registry／数据面」解释的自然衔接。",
+    "替换或解释 L56 的「写路径」（改为「推送、上传这类写操作」或首次加白话注）；L177 的「resolver」改为读者能懂的表述（如「按镜像解析请求计数」）；L81/L237 的 LZ4 加半句白话（如「LZ4 是更轻的压缩算法」）。",
+    "把 diff_id 的大白话定义前移到首次使用之前：在图 1（L201）的图注或 L197 前先说明「diff_id 是解压后未压缩 tar 的 SHA-256」，L223 保留细节即可。",
+    "正文去掉不透明的附录代号依赖：L193「附录 E2/E3」改为「附录里的本地复跑（E2/E3）」，L229「本地 E3 只改表示层」改为「本地复跑里只改表示层（附录 E3）」，L227/L258 同步用「本地复跑（附录 …）／匿名只读（附录 …）」的自然说法。",
+    "重写 L56 首屏来源说明段：合并为 2–3 个自然长句，说清「公开数据、本地实测、模拟、固定提交代码推断」四类来源即可；把 40 位 commit hash 移到括号或附录指引，降低首屏阅读卡顿。",
+    "L195 H2 标题删除元语言前缀「原理与边界放在最后：」，直接保留结论句（「省上传却未必更快：未压缩层换来 chunk 去重，也换掉了原 digest 与默认整层下载」或更顺的等价表达）。"
+  ],
+  "reviewedSha256": "8213ae24d5ad0b665ad5e5f84b249a2cf7eb75fb03f4e3fffa234457a204b153",
+  "verdict": "FAIL"
+}
