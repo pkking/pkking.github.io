@@ -1,8 +1,8 @@
 schema_version: 1
 slug: "hf-xet-oci-image-digest"
-title: "cr.hf.co OCI 镜像：hf containers 省上传，pull 看缓存，digest 会变"
+title: "拉镜像不用换客户端，反复重建大镜像能省上传"
 created_at: "2026-12-21"
-updated_at: "2026-12-26"
+updated_at: "2026-12-27"
 
 original_prompt: >
   以 Hugging Face 的 Xet 后端 OCI 镜像仓库 cr.hf.co 与 hf containers 客户端为对象，写一篇中文技术博客，
@@ -756,3 +756,7 @@ revision_log:
   - date: "2026-12-26"
     change: "按用户补充的 Pyramid 重写：首屏改为两类读者（拉取/部署使用者、构建/发布制作者）各一句结论 + 谁/场景/收益代价/下一步速查表；正文按使用者问题、制作者问题、原理与边界展开，标题结论化、首句主张先行、行动清单收尾；完整命令/源码/diff_id 细节下沉附录；标题与 description 同步更新"
     reason: "用户更新验收：核心改为 cr.hf.co 能带来什么价值、什么情况下值得试；原理仅解释收益为何成立或不成立；digest 只在影响部署或签名时讲；继续五位独立只读审稿+法官+渲染预览；详见 pilot/pyramid-brief.md 与 pilot/reviews-pyramid/"
+
+  - date: "2026-12-27"
+    change: "按用户 ADHD 易读性与口语化验收重写：先诊断 3 处最打断理解的句段（标题/首屏/下载对照/指纹传导），再按真实使用情境改阅读路径；标题与首屏改为不用懂 OCI/Xet 的读者动作短句；长表改移动端短对照；实验命令与原理留附录；独立盲扫移动端首屏通过"
+    reason: "用户认为现稿仍不适合 ADHD 读者、不够优雅口语化；要求先找 3 处打断理解句段，再按真实使用情境改；保留五关独立核验+新增盲扫+法官绑定同一终稿；详见 pilot/readability-brief.md、pilot/readability-diagnosis.md 与 pilot/reviews-adhd/"

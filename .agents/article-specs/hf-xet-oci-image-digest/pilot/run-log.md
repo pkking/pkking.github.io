@@ -84,3 +84,19 @@
 - 审稿记录：`pilot/reviews-pyramid/round-1..3/`、`pilot/reviews-pyramid/workflow-result.json`。
 - 构建：`TZ=UTC npx hexo clean && TZ=UTC npx hexo generate` 退出码 0，146 文件；`public/2026/12/21/hf-xet-oci-image-digest/index.html` 存在；标题 `cr.hf.co OCI 镜像：hf containers 省上传，pull 看缓存，digest 会变`；封面保留；2 张 mermaid 在浏览器渲染为 SVG。
 - 备注：本次只更新 PR #56，不合入、不部署、不新建定期任务。
+
+
+## Phase 4：ADHD 易读性与口语化重写
+
+- Workflow：`hf-xet-oci-adhd-rewrite`，run ID `8e563319-f621-4604-9a0a-42d679f8b2ca`；最终补充盲扫 run `b186e4dd-bdec-48e7-b75b-78f245a58692`。
+- 脚本/简报/诊断：`pilot/phase4-readability.js`、`pilot/readability-brief.md`、`pilot/readability-diagnosis.md`、`pilot/extract_firstscreen.py`。
+- 主笔：单一持久 handle `main-writer-readability`；上一轮 handle 随已完成 run 结束无法恢复，由该单一主笔完整负责诊断、重写与全部返修。
+- 诊断的 3 处打断句段：标题不是读者动作且堆术语；首屏两段+4 列速查表在 390px 需横拖且缺不适用条件；下载对照宽表+四段同义复述；指纹传导链 8 句堆 6 个相近技术对象名且结论排倒数第二句。
+- 轮次与判决：
+  - 轮 1：SHA `b04973e308e6…`，build PASS；technical-evidence/structure-pyramid/citation/readability FAIL、visual PASS；盲扫 FAIL；法官 FAIL（26 项 must-fix）。
+  - 轮 2：SHA `c1d0288785cf…`，build PASS；仅 readability FAIL；盲扫 PASS；法官 FAIL（17 项）。
+  - 轮 3：SHA `117e35547af8…`，build PASS；仅 readability FAIL；盲扫 PASS；法官 FAIL（12 项）。
+  - 轮 4：SHA `22499b5beb99e2321f9e0865844f7525c8c0a118fe2b18ea897f509175a40f7d`，build PASS；五门全部 PASS；盲扫 PASS；法官 PASS。
+- 最终补充盲扫（截图+文本，run `b186e4dd-bdec-48e7-b75b-78f245a58692`）：独立只读 agent 只看 390×844 渲染首屏截图与渲染文本，复述两类收益、不适用条件与下一步；PASS（附 3 条非阻断读出声打磨建议）。不是用户测试，不代表所有 ADHD 人群。
+- 审稿记录：`pilot/reviews-adhd/`（round-1..4、workflow-result.json、blind-final-result.json）；修订稿：`pilot/readability-revisions/`。
+- 构建：`TZ=UTC npx hexo clean && TZ=UTC npx hexo generate` 退出码 0，146 文件；2 张 mermaid；封面保留；标题 `拉镜像不用换客户端，反复重建大镜像能省上传`。

@@ -1,7 +1,8 @@
 # Drafter Report — hf-xet-oci-image-digest
 
 > 角色：blog-drafter（单一主笔，正文与后续修订均由本角色负责）
-> 修订：2026-12-26 revision 7（用户补充 Pyramid 重写：面向拉取/部署使用者与构建/发布制作者；首屏两类结论 + 速查表；正文按两类读者问题与原理边界展开；标题结论化、行动清单收尾；命令/源码/diff_id 细节下沉附录。唯一主笔 handle 为新的持久 `main-writer-pyramid`；上一轮 workflow 的 handle 作用域随已完成 run 结束，无法跨 run 恢复，故由该单一主笔完整负责本次重写与 3 轮返修）
+> 修订：2026-12-27 revision 8（用户 ADHD 易读性与口语化验收：先诊断 3 处最打断理解的句段，再按真实使用情境重写；标题/首屏改为读者动作短句，长表改移动端短对照，实验与原理留附录；唯一主笔 handle 为新的持久 `main-writer-readability`，上一轮 handle 随已完成 run 结束无法恢复，已说明）
+> 上一版：revision 7（Pyramid 重写，两类读者结论+速查表）
 > 上一版：revision 6（可读性叙事重写）
 > 上一版：revision 5（引用序号改为右上角上标并按首次出现顺序重排）
 > 上一版：revision 4（revision 3 仅 structure 门因契约 permalink 过期而 FAIL 后的同步修订；正文内容与 frozen revision 3 完全一致，SHA-256 不变）
@@ -112,3 +113,14 @@
 - 终稿 SHA-256：`6a30a3f6178871fad190a337234656a92fa2af70304ecef5d593171e34d3c48d`。
 - 构建：`TZ=UTC npx hexo clean && TZ=UTC npx hexo generate` 退出码 0，146 文件，页面存在；封面 `cover.webp` 保留，正文 2 张 mermaid（实际渲染为 SVG）。
 - 审稿记录：`pilot/reviews-pyramid/round-1..3/` 与 `pilot/reviews-pyramid/workflow-result.json`。
+
+
+## 后续 ADHD 易读性与口语化重写（revision 8）
+
+- Workflow：`hf-xet-oci-adhd-rewrite`，run ID `8e563319-f621-4604-9a0a-42d679f8b2ca`；最终补充盲扫 run `b186e4dd-bdec-48e7-b75b-78f245a58692`。
+- 诊断：`pilot/readability-diagnosis.md` 先列出 3 处最打断理解的句段（标题、首屏+速查表、下载对照/指纹传导），再重写。
+- 主笔：单一持久 handle `main-writer-readability`（上一轮 handle 无法跨已完成 run 恢复，由该单一主笔完整负责重写与 4 轮返修）。
+- 轮次：4 轮；轮 1-3 因 technical/structure/citation/readability/blind 等 FAIL 返修，轮 4 五门全部 PASS + 盲扫 PASS + 法官 PASS。
+- 终稿 SHA-256：`22499b5beb99e2321f9e0865844f7525c8c0a118fe2b18ea897f509175a40f7d`。
+- 构建：`TZ=UTC npx hexo clean && TZ=UTC npx hexo generate` 退出码 0，146 文件；标题 `拉镜像不用换客户端，反复重建大镜像能省上传`；2 张 mermaid；封面保留。
+- 审稿记录：`pilot/reviews-adhd/round-1..4/`、`workflow-result.json`、`blind-final-result.json`。

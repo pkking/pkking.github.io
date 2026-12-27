@@ -1,0 +1,35 @@
+{
+  "evidenceSummary": "sha256 verified = b04973e308e612aa2cd38375b7198dd7f2555f167c318df4a15c19d640357855 (matches frozen). Read full manuscript (lines 1-560, headings/paragraphs cited), pilot/readability-brief.md, pilot/pyramid-brief.md, pilot/readability-diagnosis.md (3 blocks incl. title/first screen present), article-spec.yml tone.avoid, advocate_critique.md. Preconditions pass: first screen lines 26-36 jargon-free (only 指纹（digest）), order 答案→不适用条件→下一步→封面(38), 5 internal links, 3 FAQs, appendix commands/16 refs preserved; numbers match pyramid-brief values; grep found no banned AI patterns, no internet slang, no fabricated first-person, no ADHD-representation claim. Read-aloud check performed sentence by sentence; failures recorded with quotes and rewrites.",
+  "findings": [
+    "F1 L168: 「先按上一节决定重签还是保指纹」指向错误——上一节(L154)讲 containerd image store/仓库边界，重签决策在第二节(L93-111)，读者回翻会翻空。必须内联规则或改指「第二节那三条对照」。",
+    "F2 L65: 承诺「凡是对它的说法都标了『官方声明』或『从代码看』」，但全文 grep 无这两个标签，实际写的是「官方文档说」(69)/「PR #34 更正」(79)/「从代码推出来的」(206)，构成评审清单式元语言+不成立的阅读承诺。",
+    "F3 L99 与 L103 相邻两段同义复述（指纹一换签名/附属文件指空），加上 L95、L105、L109-111，「能重签就重签」在同一 H2 内说四遍。删掉 L103。",
+    "F4 L178 首句约130字、两处 分号，把上传端与下载端机制塞进一口气；必须拆成两小段。",
+    "F5 L170 中文句内嵌英文「copied from Docker Hub and GitHub Container Registry」「adding steps」，读出声卡顿；须改中文转述。",
+    "F6 L115 正文直接塞英文帮助原文「digests match docker push, compressed layers don't dedupe」；改中文转述、原文归附录。",
+    "F7 L158 「得用 containerd image store，也就是 Docker 新的镜像存储方式」为先英文后解释，违反简报「先中文、需要再括注英文」及作者自己诊断书的承诺。",
+    "F8 L69 一段四件事，且句内塞 9 个英文工具名（Docker/Podman/containerd/Kubernetes/crane/skopeo/ORAS/Helm/cosign），与附录 L480 清单重复；正文只留 3 个、其余指向附录，并拆段。",
+    "F9 首屏下一步不可复述且重复：L32「先数一下最近发了几版、每版改了多少」与 L36「先统计发布频率和层复用」重复；L36「先确认自己的 Docker 和缓存设置」未说清确认什么（拉镜像读者真正的第一步是查有没有人按指纹引用镜像）。",
+    "F10 L75 关于 stable-diffusion-webui 的段落夹在 docker pull 更慢(L73)与块缓存(L77)之间打断阅读路径，且「镜像是另一层东西」空泛；内链需移位或删。",
+    "F11 读出声不顺清单（均给改写）：L85「用家里光纤下的笔记本连拉 nightly（每天构建的版本）镜像」；L95 长如果句含三并列术语；L97「每层是谁」+括号嵌套；L129「切点看内容定」生硬短句；L204「要紧的是这一句：」翻译腔；L218「在第一节」要求数节；L63「先给一条阅读路径：」。",
+    "F12 L40/L188/L196 图注把源码行号（helper/src/oci.rs:178-195 等）留在正文读者路径、含首屏；保留「示意流程，非实测」，行号下沉附录。",
+    "次要：L135 标题偏证据备忘体（pytorch.org 的公开对比…）；附录 L258/L262「判据」「不变量」属审稿词汇，可接受但不应上渗。"
+  ],
+  "gate": "readability",
+  "mustFix": [
+    "L168 修正或移除「上一节」指代：改为内联「能重签就重签，重签不了才加 --preserve-digests」或明确指向第二节。",
+    "L65 删除不成立的标签承诺，改为如实说明「正文写明是官方文档说的，还是从代码推出来的」。",
+    "删除 L103（与 L99 同义复述）；同一 H2 内「能重签就重签」保留结论+一次三条对照即可。",
+    "拆解 L178 单句长段为「上传那头 / 下载那头」两小段短句。",
+    "L170 英文片段改中文转述（Docker Hub 和 GitHub Container Registry 复制、CI 直推还在补步骤）。",
+    "L115 英文帮助原文改中文转述，英文原文移至附录。",
+    "L158 术语改为先中文后括注：「Docker 新的镜像存储方式（containerd image store）」。",
+    "L69 拆段并把 9 个英文工具名压缩为 3 个（完整清单指向附录 L480）。",
+    "首屏下一步去重并具体化：删掉 L32 末尾重复动作，L36 改成「先查有没有人按指纹引用镜像；想省流量再决定开不开块缓存」/「先数最近发了几版、每版改了多少」。",
+    "L75 把 stable-diffusion-webui 内链移出阅读路径（或删该段），避免打断 docker pull→块缓存 的阅读顺序。",
+    "按上表改写 L85、L95、L97、L129、L204、L218、L63 七处读出声卡顿句。",
+    "L40/L188/L196 图注保留「示意流程，非实测」，把源码行号下沉附录。"
+  ],
+  "reviewedSha256": "b04973e308e612aa2cd38375b7198dd7f2555f167c318df4a15c19d640357855",
+  "verdict": "FAIL"
+}

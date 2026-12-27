@@ -1,0 +1,30 @@
+{
+  "awkwardSentences": [
+    "\"把最近几次发布列出来，每次都只改一小块、并且多个版本大半相同的，就值得试。\" — the condition clause drops its head noun (\"…的[那几次]\"), so read aloud it lands as a bare string of modifiers followed by \"就值得试\"; the listener has to wait to learn what is worth trying.",
+    "\"只有开了本地缓存，而且本地已经存过块，才可能只下载改动的那部分。\" — \"存过块\" is cramped jargon (chunk = 块) and the doubled \"本地\" makes the clause wobble when spoken.",
+    "Title: \"拉镜像不用换客户端，反复重建大镜像能省上传\" — \"能省上传\" is elliptically cut (省的是什么: 上传流量/时间?) and the second clause has no subject, so spoken it sounds clipped.",
+    "\"存储计费还是按没压缩的大小算。\" — colloquial to the point of sounding unfinished aloud (\"没压缩的大小\" reads as a noun stack); \"按未压缩体积计费\" would roll out more smoothly."
+  ],
+  "evidenceSummary": "Rendered title: \\\"拉镜像不用换客户端，反复重建大镜像能省上传\\\". First screen, block 1: \\\"只拉镜像的人：能直接拉，不用换客户端；想省流量，得开本地缓存。…默认还是整层下载，流量不会更省。只有开了本地缓存…才可能只下载改动的那部分。下一步：查一下部署和 CI 里有没有把镜像按指纹锁死 [1] 。\\\" Block 2: \\\"经常发大镜像的人：反复重建，值得试。每次只上传变了的块…存储计费还是按没压缩的大小算。下一步：把最近几次发布列出来…就值得试。\\\" Block 3: \\\"先别急：只推一次、单版本的小镜像先别迁；部署或签名按指纹锁死的，换之前先定一下：是重新签名，还是保住原指纹。\\\" All four required elements (pull-only benefit, publisher benefit, non-applicable condition, next step) are present and readable in the 390x844 first screen. Layout defect: a floating hamburger/menu control sits on top of the \\\"按指纹锁死的\\\" line of the caution block, occluding a glyph; the page continues below the fold under that control. Read-aloud issues are mild, not blocking.",
+  "findings": [
+    "Folded 390x844 screen carries the whole argument: title, both audience blocks, and the caution block all resolve before the fold. Both audience labels are explicit (\"只拉镜像的人\" / \"经常发大镜像的人\"), so a reader can find themselves in the text without scrolling.",
+    "Each audience block ends with a bolded \"下一步\" doing real work: the pull-only reader gets a concrete digest-pinning audit of deploy and CI, the publisher gets a concrete list-your-recent-releases sizing test. This is unusually good for a technical post's opening screen.",
+    "The benefit for pull-only readers is honest about the ceiling of the benefit: \"默认还是整层下载，流量不会更省\" plus the two preconditions (cache on, chunks already local). No overselling; this is the strongest part of the copy.",
+    "The publisher benefit keeps its cost caveat inline (\"存储计费还是按没压缩的大小算\") rather than hiding it in fine print — an honest touch.",
+    "The caution block does double duty: it excludes a non-audience (\"只推一次、单版本的小镜像先别迁\") AND gives the migration fork (re-sign vs. preserve digest) for digest-pinned setups. One sentence covers both the \"not for you\" case and the \"careful how you switch\" case.",
+    "Rendering defect: the floating hamburger/menu button (bottom-left) sits directly on the \"先别急\" paragraph and covers the first character of \"部署或签名按指纹锁死\", so the key caution line reads as \"…；[icon] 署或签名按指纹锁死…\" at exactly the width where it matters most.",
+    "A dark bar at the very bottom edge crowds the final line of the caution block (\"新签名，还是保住原指纹。\"), leaving the fold looking clipped right where the risk warning lands.",
+    "The footnote marker [1] renders loosely before the period (\"锁死 [1] 。\"), which reads as an interruption if someone reads punctuation aloud, though visually it is conventional enough.",
+    "Two \"下一步\" labels are present on one screen and each is attached to a different audience block; because they are scoped by the preceding bolded audience line, this stays clear rather than ambiguous."
+  ],
+  "mustFix": [
+    "Rendering: the floating hamburger/menu control overlaps the \"先别急\" paragraph and obscures the first glyph of \"部署或签名按指纹锁死\" at 390x844 — the caution block must not be occluded on the first screen.",
+    "Copy polish (non-blocking): give \"把最近几次发布列出来…就值得试。\" a head noun — e.g. \"把最近几次发布列出来，挑出每一次只改一小块、且多个版本大半相同的那几次，就值得试。\"",
+    "Copy polish (non-blocking): footnote marker placement \"锁死 [1] 。\" — move the marker inside/adjacent so the period is not separated from the clause."
+  ],
+  "nextStep": "Two audience-scoped next steps are legible on the first screen. For pull-only readers: check deployment and CI for images pinned by digest (\\\"查一下部署和 CI 里有没有把镜像按指纹锁死\\\"). For publishers: list your recent releases and check whether each changes only a small slice while most versions are largely identical (\\\"把最近几次发布列出来…就值得试\\\"). An actionable next step exists and is labelled in both blocks.",
+  "nonApplicable": "Stated in the \\\"先别急\\\" block: pushing a single-version small image once should not be migrated (\\\"只推一次、单版本的小镜像先别迁\\\"). Additional caution for the same group: if deployment or signing pins images by fingerprint/digest, decide beforehand whether to re-sign or preserve the original fingerprint (\\\"部署或签名按指纹锁死的，换之前先定一下：是重新签名，还是保住原指纹\\\"). That is both a non-applicable condition and a pre-migration caution.",
+  "readerA": "Explicit and self-reflective: \\\"只拉镜像的人：能直接拉，不用换客户端；想省流量，得开本地缓存。」The benefit is stated first (nothing to change: existing Docker and K8s keep pulling as-is from the Hugging Face mirror), then the conditional upside: default is still whole-layer download so traffic is not saved; only with local cache enabled and chunks already present locally might you download just the changed part. Next step is concrete: \\\"查一下部署和 CI 里有没有把镜像按指纹锁死 [1] 。\\\" A pull-only reader can restate the benefit (zero client migration, optional traffic savings behind a flag) and the action (audit digest pinning before opting in).",
+  "readerB": "Explicit, with an inline cost caveat: \\\"经常发大镜像的人：反复重建，值得试。」Why worth trying is given in behavior terms — \\\"每次只上传变了的块，没变的块直接跳过，多个版本也共用这些块\\\" — and the catch is not buried: \\\"存储计费还是按没压缩的大小算。\\\" Next step is a self-qualifying test the reader can run against their own history: \\\"把最近几次发布列出来，每次都只改一小块、并且多个版本大半相同的，就值得试。\\\" A frequent publisher can restate the why (incremental upload of changed chunks, cross-version reuse) and the test (look at recent releases; if each changes little and versions overlap heavily, try it).",
+  "verdict": "PASS"
+}

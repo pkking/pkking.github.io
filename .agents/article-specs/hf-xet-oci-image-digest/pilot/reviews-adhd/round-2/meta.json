@@ -1,0 +1,13 @@
+{
+  "round": 2,
+  "sha256": "c1d0288785cf70795c3c162a1c477bc5f2524fc8c3d521a6540256250f2dca86",
+  "buildOk": true,
+  "reviewerVerdicts": {
+    "technical-evidence": "PASS",
+    "structure-pyramid": "PASS",
+    "visual": "PASS",
+    "citation": "PASS",
+    "readability": "FAIL"
+  },
+  "blindVerdict": "PASS"
+}
